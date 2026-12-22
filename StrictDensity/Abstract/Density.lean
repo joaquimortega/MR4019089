@@ -11,8 +11,8 @@ public import StrictDensity.Abstract.Amalgam
 # Comparison of a trace with a number of points
 
 The abstract form of the density theorem of Section 2.3 (Theorem 2.1, quoted in the paper from
-Führ, Gröchenig, Haimi, Klotz and Romero). It replaces spectral estimates of concentration operators by the
-localization of the dual system.
+Führ, Gröchenig, Haimi, Klotz and Romero). It replaces spectral estimates of concentration
+operators by the localization of the dual system.
 -/
 
 open MeasureTheory Metric Set Complex Filter Topology

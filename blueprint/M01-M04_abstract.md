@@ -62,7 +62,7 @@ Let `T : H → ℓ²(J)`, `(Tf)_j = ⟪k_j, f⟫`. Bounded: `‖∑ c_j k_j‖²
 * `rangeSpace_mono`: `ℓ^p ⊆ ℓ^q`.
 * `exists_lpNorm_restrict_le`: `f(λ) = ∑ c_γ F_γ(λ)` with `c_γ = ∫ f conj G_γ`; two Schur tests; constant independent of `p`.
 * sampling envelope: matrices `A_{λγ} = F_γ(λ)`, `P_{γγ'} = ∫ F_γ' conj G_γ` (idempotent: `∑_μ P_{γμ}P_{μγ'} = ∫(K F_γ') conj G_γ`). `Pc = (⟪·⟫)` of `f = ∑c_γF_γ`, `APc = f|Λ`, `‖Pc‖_p ≤ C‖f‖_p ≤ C'‖f|Λ‖_p`.
-  Use the pointwise estimate from the proof of 7.1 (state it as a separate lemma `|（Pc)_γ| ≤ ∑_λ W(λ-γ)|(A P c)_λ|` for bounded `c`), then `|f(x)| ≤ ∑_γ Θ(x-γ)|(Pc)_γ|` and `exists_tsum_mul_le`.
+  Use the pointwise estimate from the proof of 7.1 (state it as a separate lemma `|(Pc)_γ| ≤ ∑_λ W(λ-γ)|(A P c)_λ|` for bounded `c`), then `|f(x)| ≤ ∑_γ Θ(x-γ)|(Pc)_γ|` and `exists_tsum_mul_le`.
 * `isSamplingFor_of_envelope`: Schur, and `exists_lpNorm_restrict_le`; `V^q ⊆ V^∞`.
 * Gram inverse: by the open mapping theorem (or the Baire argument of M08) interpolation has a constant: `a = f|Λ`, `‖b‖_{ℓ^p} ≤ C‖a‖_p`, `f = ∑ b_γF_γ`. For `c` finitely supported on `Λ`,
   `‖c‖_{p'} = sup |∑ a_λ conj c_λ|` over `‖a‖_p ≤ 1` finitely supported `= sup |∑_γ b_γ conj(∑_λ conj F_γ(λ) c_λ)| ≤ C‖A* c‖_{p'}`, `A*_{γλ} = conj F_γ(λ)`. M02 for `A*`, then Schur: `‖c‖₂ ≤ C‖A*c‖₂`.

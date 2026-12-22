@@ -25,7 +25,8 @@ open FH
 
 variable {n : ℕ}
 
-/-- **Lemma 2.4**, for `θ = √-1 ∂∂̄φ`: the equation `√-1 ∂∂̄u = θ` has a solution `u = φ - Re H` with
+/-- **Lemma 2.4**, for `θ = √-1 ∂∂̄φ`: the equation `√-1 ∂∂̄u = θ` has a solution
+`u = φ - Re H` with
 `|u(z)| ≤ C M (1 + |z|)² log (2 + |z|)`; the constant `C` depends only on `n`. -/
 theorem exists_gauge_growth (n : ℕ) :
     ∃ C : ℝ, 0 < C ∧ ∀ (m M : ℝ) (φ : Cn n → ℝ), 0 ≤ M → IsWeight m M φ →

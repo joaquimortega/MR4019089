@@ -124,7 +124,19 @@ theorem proposition_2_6 (n : ℕ) (m M : ℝ) :
         (∀ p : ℝ≥0∞, (IsSamplingSeq ψ p Λ ↔ IsSamplingSeq φ p Λ) ∧
           (IsInterpolatingSeq ψ p Λ ↔ IsInterpolatingSeq φ p Λ)) ∧
         upperDensity ψ Λ = upperDensity φ Λ ∧ lowerDensity ψ Λ = lowerDensity φ Λ := by
-  sorry
+  obtain ⟨C, -, hC⟩ := exists_gauge_growth n
+  refine ⟨C * max M 0, fun φ hφ ↦ ?_⟩
+  obtain ⟨H, hH, hb⟩ := hC m (max M 0) φ (le_max_right _ _)
+    (IsWeight_mono hφ hφ.pos le_rfl (le_max_left _ _))
+  have hψ : (fun z ↦ φ z + ((-H) z).re) = fun z ↦ φ (z - 0) + ((-H) z).re := by simp
+  refine ⟨fun z ↦ φ z + ((-H) z).re, hψ ▸ IsWeight_translate hφ 0 hH.neg, fun z ↦ ?_,
+    fun Λ ↦ ⟨fun p ↦ ?_, density_gauge hφ hH.neg Λ⟩⟩
+  · simpa [← sub_eq_add_neg] using hb z
+  · have hΛ : (fun a : Cn n ↦ a + 0) '' Λ = Λ := by simp
+    have h1 := isSamplingSeq_translate_iff 0 hH.neg φ p Λ
+    have h2 := isInterpolatingSeq_translate_iff 0 hH.neg φ p Λ
+    rw [hΛ, ← hψ] at h1 h2
+    exact ⟨h1, h2⟩
 
 /-- **Lemma 3.1**, formula (14). Formula (15), which is false for radii below `1`, is replaced by
 the equicontinuity of `|f| e^{-φ}`, `SD.exists_abs_sub_le`. -/
@@ -214,7 +226,22 @@ theorem lemma_5_4 (hφ : IsWeight m M φ) {Λ : ℕ → Set (Cn n)} {δ : ℝ} (
       IsWeight m M ψ ∧ TendstoLocallyUniformly (fun j z ↦ φ (z + a j) + (H j z).re) ψ atTop ∧
       WeakConv (fun j ↦ (fun b ↦ b - a j) '' Λ (k j)) Γ ∧ IsSeparated Γ ∧
       lpNorm ∞ c' < ∞ ∧ c' ≠ 0 ∧ ∀ z, ∑' b : Γ, c' b * normKernel ψ z b = 0 := by
-  sorry
+  obtain ⟨j₀, hj₀⟩ := eventually_atTop.1 (h.eventually (gt_mem_nhds zero_lt_one))
+  have hfin (j : ℕ) : (⨆ z, ‖∑' a : Λ (j + j₀), c (j + j₀) a * normKernel φ z a‖ₑ) ≠ ∞ :=
+    ne_top_of_lt (hj₀ _ (Nat.le_add_left _ _))
+  have hε : Tendsto (fun j ↦ (⨆ z, ‖∑' a : Λ (j + j₀), c (j + j₀) a *
+      normKernel φ z a‖ₑ).toReal) atTop (𝓝 0) :=
+    (ENNReal.tendsto_toReal ENNReal.zero_ne_top).comp (h.comp (tendsto_add_atTop_nat j₀))
+  have hbd (j : ℕ) (z : Cn n) : ‖∑' a : Λ (j + j₀), c (j + j₀) a * normKernel φ z a‖ ≤
+      (⨆ z, ‖∑' a : Λ (j + j₀), c (j + j₀) a * normKernel φ z a‖ₑ).toReal := by
+    rw [← toReal_eNorm]
+    exact ENNReal.toReal_mono (hfin j)
+      (le_iSup (fun z ↦ ‖∑' a : Λ (j + j₀), c (j + j₀) a * normKernel φ z a‖ₑ) z)
+  obtain ⟨k, a, H, ψ, Γ, c', hk, ha, hH, hψ, hlim, hW, hsep, hc', hc0, -, hv⟩ :=
+    exists_limit_dependent (φ := fun _ ↦ φ) (fun _ ↦ hφ) (Λ := fun j ↦ Λ (j + j₀)) hδ
+      (fun j ↦ hΛ _) (c := fun j ↦ c (j + j₀)) (fun j ↦ hc _) hε (fun j z _ ↦ hbd j z)
+  exact ⟨fun j ↦ k j + j₀, a, H, ψ, Γ, c', hk.add_const j₀, ha, hH, hψ, hlim, hW, hsep, hc', hc0,
+    hv hbd⟩
 
 section Abstract
 

@@ -24,7 +24,7 @@
   `exists_subseq_memFock`: `f_j → f`, `f(γ) = b_γ`.
 * `exists_limit_not_uniqueness`: not sampling with constant `j+1` ⇒ `f_j` with `sup|f_j|e^{-φ_j} = 1`-normalized, `sup_{Λ_j} ≤ 1/(j+1)` (the upper inequality always holds with constant `1`). `x_j` with `|f_j(x_j)|e^{-φ_j(x_j)} ≥ 1/2`, `ζ_j = -x_j`, gauges `H_j` of `φ_j(·+x_j)` (`exists_global_gauge`), subsequences for weights, sets (`exists_subseq_weakConv`),
   functions `e^{H_j}f_j(·+x_j) → f`: `|f(0)|e^{-ψ(0)} ≥ 1/2`, and `f = 0` on `Γ` (`WeakConv.exists_tendsto`).
-* Theorem 5.3: (→) 5.1 with `q = ∞`. (←) previous with constant sequences, then Theorem 3.4. A joint limit along `k` is an `IsWeakLimit`.
+* Theorem 5.3. `p = ∞`: (→) is 5.1, (←) the previous item with constant sequences; do not use Theorem 3.4 here. `p < ∞`: (→) 5.1 with `q = ∞`. (←) previous with constant sequences, then Theorem 3.4. A joint limit along `k` is an `IsWeakLimit`.
 * `exists_limit_dependent`: as Lemma 5.4 in the paper. `a_j ∈ Λ_j` with `|c^j_{a_j}| ≥ 1/2`. `φ'_j = φ_j(·+a_j)+Re H_j → ψ`, `Λ_j-a_j → Γ` along a subsequence, `Γ` closed and `δ`-separated. `normKernel φ_j z b = u_j(z)conj(u_j(b)) normKernel φ'_j (z-a_j) (b-a_j)`, `|u_j| = 1` (`fockKernel_translate`). Put `d^j_b = c^j_{b+a_j}conj u_j(b+a_j)`.
   For `γ ∈ Γ` the unique point `γ_j ∈ Λ_j-a_j` near it; diagonal subsequence `d^j_{γ_j} → c'_γ`; `0 ∈ Γ`, `|c'_0| ≥ 1/2`. For `z_j → z`: `∑_b d^j_b normKernel φ'_j z_j b → ∑_γ c'_γ normKernel ψ z γ` (points in `ball 0 R` converge, tails `≤ C∑_{‖b‖>R}e^{-c‖z-b‖}` uniformly small, `tendsto_fockKernel`). Apply with `z_j = γ_j → γ`, and with `z_j = z`.
 * `eq_zero_of_isInterpolatingSeq`: Gram inverse `B`: `c = B(Gc) = 0` (Fubini for absolutely convergent sums).

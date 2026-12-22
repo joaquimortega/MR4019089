@@ -57,8 +57,8 @@ theorem isInterpolatingSeq_of_isInterpolatingSeq (hφ : IsWeight m M φ) {p q : 
   sorry
 
 /-- For `p = ∞` a set that contains a sampling set is a sampling set. -/
-theorem isSamplingSeq_top_of_subset (hφ : IsWeight m M φ) {Λ' : Set (Cn n)}
-    (h : IsSamplingSeq φ ∞ Λ') (hΛ : Λ' ⊆ Λ) : IsSamplingSeq φ ∞ Λ := by
+theorem isSamplingSeq_top_of_subset {Λ' : Set (Cn n)} (h : IsSamplingSeq φ ∞ Λ') (hΛ : Λ' ⊆ Λ) :
+    IsSamplingSeq φ ∞ Λ := by
   sorry
 
 /-- For `p = ∞` a sampling set contains a separated sampling set. -/

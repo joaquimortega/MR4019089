@@ -45,14 +45,6 @@ theorem exists_bound_of_memFock_top {f : Cn n → ℂ} (hf : MemFock φ ∞ f) :
   rw [fockNorm, ite_eq_left rfl]
   exact le_iSup (fun z ↦ ENNReal.ofReal (‖f z‖ * Real.exp (-φ z))) z
 
-/-- Locally uniform convergence passes to subsequences. -/
-theorem tendstoLocallyUniformly_subseq {F : ℕ → Cn n → ℝ} {ψ : Cn n → ℝ}
-    (h : TendstoLocallyUniformly F ψ atTop) {σ : ℕ → ℕ} (hσ : StrictMono σ) :
-    TendstoLocallyUniformly (fun j ↦ F (σ j)) ψ atTop := by
-  intro u hu x
-  obtain ⟨t, ht, h'⟩ := h u hu x
-  exact ⟨t, ht, hσ.tendsto_atTop.eventually h'⟩
-
 /-- Locally uniform convergence is preserved by multiplication with convergent constants. -/
 theorem tendstoLocallyUniformly_const_mul {F : ℕ → Cn n → ℝ} {ψ : Cn n → ℝ}
     (hψ : Continuous ψ) (h : TendstoLocallyUniformly F ψ atTop) {s : ℕ → ℝ} {s₀ : ℝ}

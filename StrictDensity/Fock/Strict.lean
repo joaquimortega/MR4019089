@@ -136,7 +136,7 @@ theorem exists_isSamplingSeq_diff [NeZero n] (hφ : IsWeight m M φ)
       exact ⟨a, ⟨ha, fun haL ↦ hj' ⟨a, haL, hax⟩⟩, hax⟩
   have hweak : IsWeakLimit φ Λ ψ Γ :=
     ⟨fun j ↦ ζ (σ j), fun j ↦ H (σ j), fun j ↦ hH _,
-      tendstoLocallyUniformly_subseq hlim hσ, hΓ.subseq hl'⟩
+      tendstoLocallyUniformly_subseq hlim hσ.tendsto_atTop, hΓ.subseq hl'⟩
   -- a function that vanishes on the exceptional point and is nonzero on a dense set
   let e₀ : Cn n := EuclideanSpace.single (0 : Fin n) 1
   have he₀ : ‖e₀‖ = 1 := by simp [e₀]

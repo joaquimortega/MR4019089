@@ -79,10 +79,10 @@ delete "(For `p=∞` we first replace ... contained in it.)" in l. 1503, and wri
 $[4^k,4^{k+1})$ for $k\geq1$ odd, and $F''=0$ elsewhere. Then $\partial^2\phi/\partial z\partial\bar z$ is $4$ on
 the strips $4^k\leq\mathrm{Re}\,z<4^{k+1}$ with $k$ odd, and $1$ elsewhere, and far from the boundaries of the strips
 $K_\phi(z,z)e^{-2\phi(z)}$ is close to $8/\pi$ and $2/\pi$, respectively. By Theorem \ref{sharp} there is a sampling set
-$\Lambda$ with $D^+_\phi(\Lambda)<4$. Let $a>1$. In the strips $4^{k+1}<\mathrm{Re}\,z<a4^{k+1}$, $k$ even, whose width
+$\Lambda$ with $D^+_\phi(\Lambda)<4$. Let $1<a<4$. In the strips $4^{k+1}<\mathrm{Re}\,z<a4^{k+1}$, $k$ even, whose width
 tends to $\infty$, the set $a\Lambda$ is the image of a part of $\Lambda$ where the weight has density $1$, and the
-weight there has density $4$. Hence $D^-_\phi(a\Lambda)\leq D^+_\phi(\Lambda)/(4a^2)<1$, and $a\Lambda$ is not a sampling set for
-any $a>1$. In the same way, with $k$ odd, if $\Lambda$ is interpolating and $D^-_\phi(\Lambda)>1/2$, then
+weight there has density $4$. Hence $D^-_\phi(a\Lambda)\leq D^+_\phi(\Lambda)/(4a^2)<1$, and $a\Lambda$ is not a sampling
+set. In the same way, with $k$ odd, if $\Lambda$ is interpolating and $D^-_\phi(\Lambda)>1/2$, then
 $D^+_\phi(a\Lambda)\geq4D^-_\phi(\Lambda)/a^2>1$ for $1<a^2<2$, and $a\Lambda$ is not interpolating.}
 ```
 

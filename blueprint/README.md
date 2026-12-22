@@ -24,5 +24,6 @@ The statements are in the Lean files (scaffold); the documents `Mxx` contain the
 | M16 | Fock/Strict | 1.2, 1.3 | M14 |
 | M17 | Fock/Sharp | 1.1 | M06, M14 |
 | M18 | Main | all | all |
+| M19 | Fock/Counterexample | the printed 1.4 is false (NOTEBOOK N-01) | M13, M15, M17 |
 
 No result of the literature is taken as a hypothesis.

@@ -11,7 +11,7 @@ if git diff --name-only main...$prefix/$t | grep -qE '^(literature|fixed)'; then
 git merge -q --squash $prefix/$t
 git commit -q -m "$msg
 
-Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>"
 [ -f literature/2019JFA.pdf ] || { echo "LITERATURE MISSING"; exit 1; }
 log=$(mktemp); scripts/lbuild StrictDensity >"$log" 2>&1 || true
 grep -v "declaration uses .sorry." "$log" | grep -iE "warning|error" | head -5 || true

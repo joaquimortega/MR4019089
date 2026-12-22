@@ -10,5 +10,5 @@ Mechanics
   Work on scratch files that import only what you need, prove several lemmas per round, build once. Do not poll in tight loops.
 * Files use the module system (`module`, `public import`). An unknown identifier is often a missing `public import` of a Tau Ceti file. Only compiled Tau Ceti modules can be imported (the store is read-only).
 * Other modules (still `sorry`) may be used through their statements. If you need another statement from them, prove it as a helper in your file and report it.
-* Commit often (stage by name), do not push. Messages end with `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`. `scratch/` is not committed.
+* Commit often (stage by name), do not push. Messages end with `Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>`. `scratch/` is not committed.
 Report: per declaration proved / not proved (why), statement problems, last build lines, output of check_statements. An honest partial result is useful; a hidden gap is not.

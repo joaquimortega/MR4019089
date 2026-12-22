@@ -6,6 +6,8 @@ Mistakes, gaps, wrong constants, clarifications and possible simplifications fou
 
 while formalizing it. Pages and numbers are those of the printed article. **E** false statement, **P** wrong step in a proof of a true statement, **G** gap, **K** wrong constant, **T** misprint, **C** clarification, **S** simplification.
 
+All corrections are in `fixed/strict_density_fixed.pdf`, with the numbering of the printed article.
+
 *Status: the formalization is in progress; the Lean statements are written and the proofs are being filled in. This line is replaced when everything is checked.*
 
 **Main results.** Theorems 1.1, 1.2, 3.4, 5.3, 7.1, 7.5 and 7.6 stand. Theorem 1.4 is false as printed (N-01); it holds under an extra compatibility between the deformation and the weight. Theorem 1.2 is true, but its proof uses Theorem 1.4 and Lemma 6.1, which is false too (N-02); it needs a different proof (N-03).
@@ -40,7 +42,7 @@ Put `a_j = 1 + 1/j`; `a_jΛ → Λ` Lipschitz-wise.
 **Correction.** Assume in addition that the weight does not change along the deformation (`SD.IsCompatibleDeformation`): for all `R, ε > 0` and all large `j`, for every `a ∈ Λ` there is an entire `H` with `|φ(z + τ_j(a)) - φ(z + a) - Re H(z)| ≤ ε` for `|z| ≤ R`. With it the proof of the paper works. The condition holds if `sup_a |τ_j(a) - a| → 0`, if `∂∂̄φ` is constant, and for 2-homogeneous `φ` and dilations (`theorem_1_4_homogeneous`), which includes the weights of Lindholm.
 
 ## N-02 (E). Lemma 6.1 is false
-In the last chain of the proof, `#(aΛ ∩ B_r(z)) = #(Λ ∩ B_{r/a}(z/a))`, but the ball in the denominator stays centred at `z`; the paper writes `#(Λ ∩ B_{r/a}(z))`. For `φ` and `Λ` as in N-01(b), and `1 < a² < 2`, `D⁺_φ(aΛ) ≥ 4D⁻_φ(Λ)/a² > 1 ≥ D⁺_φ(Λ)`. Also the strict inequalities fail when the densities are `0` or `∞` (`Λ = ∅`). The lemma holds for 2-homogeneous `φ` and `0 < D < ∞`.
+In the last chain of the proof, `#(aΛ ∩ B_r(z)) = #(Λ ∩ B_{r/a}(z/a))`, but the ball in the denominator stays centred at `z`; the paper writes `#(Λ ∩ B_{r/a}(z))`. For `φ` and `Λ` as in N-01(b), and `1 < a² < 2`, `D⁺_φ(aΛ) ≥ 4D⁻_φ(Λ)/a² > 1 ≥ D⁺_φ(Λ)`. Also the strict inequalities fail when the densities are `0` or `∞` (`Λ = ∅`). For 2-homogeneous `φ` one has `D^±_φ(aΛ) = a^{-2n}D^±_φ(Λ)`, by (6), so the lemma holds for `0 < D < ∞`. This corrected form is in `fixed/`; it is not needed for the Lean proofs and is not formalized.
 
 ## N-03 (P). The proof of Theorem 1.2
 It applies Theorem 1.4 and Lemma 6.1 to `(1+1/j)Λ`, so it proves the theorem only for weights such as the 2-homogeneous ones. The theorem is true for all weights. The proof used here deforms the *weight* instead of the set.
@@ -68,14 +70,14 @@ For `ε ≥ 1` the weight `(1-ε)φ` does not satisfy (1); assume `0 < ε < 1`.
 In weak limits of relatively separated sets different points may converge to the same point, so an error `ε` at each point of the limit becomes `rel(Λ)·ε`. In Lemma 5.4 the sets are uniformly separated and this does not occur.
 
 ## N-10 (T). Misprints
-* p. 13: in the formula for the kernel of a translated weight the conjugate exponent has the wrong sign; for `φ̃ = φ + Re G`, `K_φ̃(z,w) = e^{G(z)+conj G(w)}K_φ(z,w)` with `Re G` normalized accordingly.
-* p. 14: `B_r` should be `B_R`; the inequality in (22) is reversed.
-* p. 8: signs in the proof of Lemma 2.4 (`v_{1,0}` is the conjugate of `v_{0,1}`).
-* p. 17: `ε` should be `ε^{1/2}` in the bound of `‖h*_j‖`; `f|Λ` should be `f|Γ`.
+* p. 8: for `φ̃ = φ + Re G` the kernel is `K_φ̃(z,w) = e^{G(z)+conj G(w)}K_φ(z,w)`; the paper has the exponent `G(z) - conj G(w)`. The diagonal, which is what is used, is right.
+* p. 14: `B_r` should be `B_R`; the inequality in (22) is reversed, and `ε` should be `ε^{1/2}` in the bound of `‖h*_j‖`.
+* p. 8: in the proof of Lemma 2.4, `v_{1,0}` is the conjugate of `v_{0,1}`, without the minus sign (with it `dv = 0` for constant coefficients).
+* p. 16–17: in the proof of Proposition 5.1 `f|Λ` should be `f|Γ`, and the constant of Hörmander's theorem is of the form `C/m`, not `1/(2m)^n`.
 * p. 19–20: `φ_{λ_j}` should be `φ_{-λ_j}`, and `λ_{j_k} ∈ Λ_{j_k}`. p. 21: `ζ_j ∈ ℂ` should be `ℂⁿ`.
 * p. 22: the second sum in (36) should be a supremum.
 * p. 27: `ℓ^p(Λ)` should be `ℓ^p(Γ)`; in (49) the two expansions are interchanged. p. 26: Definition 7.3 uses `W(L^∞,L¹)`, Theorem 7.1 `W(C₀,L¹)`.
-* p. 31: `ℝ^{2d}` should be `ℝ^{2n}`. p. 33: `sup|f| ≤ sup_Λ|f|` lacks a constant; the formula for `C_Λ` lacks the sum over `λ`.
+* p. 7: `ℝ^{2d}` should be `ℝ^{2n}`; p. 32: `ℝ^d` too. p. 33: `sup|f| ≤ sup_Λ|f|` lacks a constant; the formula for `C_Λ` lacks the sum over `λ`.
 
 ## N-11 (S, C). Differences between the Lean proofs and the paper
 In Lean a weight satisfies both bounds of (1) everywhere. Lemma 3.1 and Corollaries 3.2 and 3.3 are printed for weights with only the upper bound (in 3.1 and 3.2 only near the points); they are used only for weights with (1).

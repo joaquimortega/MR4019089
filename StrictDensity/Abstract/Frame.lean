@@ -72,6 +72,11 @@ theorem kernel_conj (h : IsLocFrame Γ Θ F G K) (x z : E) : K z x = conj (K x z
 theorem continuous_kernel (h : IsLocFrame Γ Θ F G K) : Continuous fun q : E × E ↦ K q.1 q.2 := by
   sorry
 
+/-- `K` is the kernel of an idempotent operator. -/
+theorem integral_kernel_mul_kernel (h : IsLocFrame Γ Θ F G K) (x y : E) :
+    ∫ z, K x z * K z y = K x y := by
+  sorry
+
 /-- `V^p` consists of the continuous functions of `L^p` that `K` reproduces. -/
 theorem mem_rangeSpace_iff (h : IsLocFrame Γ Θ F G K) {p : ℝ≥0∞} (hp : 1 ≤ p) {f : E → ℂ} :
     f ∈ rangeSpace F p ↔

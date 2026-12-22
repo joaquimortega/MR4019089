@@ -30,7 +30,7 @@ variable {m M : ℝ} {φ : Cn n → ℝ} {Λ : Set (Cn n)} {τ : ℕ → Cn n �
 /-- **Theorem 1.4 (a)**, corrected. -/
 theorem eventually_isSamplingSeq_deformation (hφ : IsWeight m M φ) {p : ℝ≥0∞} (hp : 1 ≤ p)
     (hτ : IsLipschitzDeformation τ Λ) (hc : IsCompatibleDeformation φ τ Λ)
-    (hΛ : p = ∞ → IsRelativelySeparated Λ) (h : IsSamplingSeq φ p Λ) :
+    (h : IsSamplingSeq φ p Λ) :
     ∀ᶠ j in atTop, IsSamplingSeq φ p (τ j '' Λ) := by
   sorry
 

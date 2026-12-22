@@ -17,9 +17,9 @@
   uniformly in the others (the `p_i` are bounded), and it is not identically `0`; so it has a maximum `> 0`. Lagrange functions as quotients of determinants (Cramer), `|l| ≤ 1` by maximality.
 * Theorem 7.6, as in the paper. Step 1: `V¹` is separable for the norm of `ℓ¹(Γ)`; it is enough to use `P_N = span {F_γ : γ among the first N nodes}` (`Γ` countable), `⋃ P_N` is dense in `V¹`: for `f = ∑c_γF_γ`, `c ∈ ℓ¹`, partial sums converge
   in `L^∞` and `∑_{λ∈Λ}|f-f_N|(λ) ≤ C‖c-c_N‖₁` for separated `Λ`. Functions of `P_N` vanish at infinity: `|F_γ(x)| ≤ Θ(x-γ)` with `F_γ` continuous: `∫ sup1 Θ < ∞` gives, with `|F_γ(x)|·v₁ ≤ ∫_{ball x 1} sup1 Θ(u-γ)du → 0`.
-  (`dim V = ∞` is not needed: if `Γ` is finite the sequence is eventually constant.) `exists_fekete` gives `Λ^N`, `l^N`. Separation: `1 = ||l_λ(λ)| - |l_λ(μ)||`, `l_λ ∈ V^∞`, `‖l_λ‖_∞ ≤ 1`, uniformity with `ε = 1/2`: `δ`, independent of `N`.
+  (`dim V = ∞` is not needed: if `Γ` is finite the sequence is eventually constant.) `exists_fekete` gives `Λ^N`, `l^N`. (Bounds for separated sets that depend only on `δ`: `exists_encard_le_of_le_dist`.) Separation: `1 = ||l_λ(λ)| - |l_λ(μ)||`, `l_λ ∈ V^∞`, `‖l_λ‖_∞ ≤ 1`, uniformity with `ε = 1/2`: `δ`, independent of `N`.
   Subsequence with `Λ^N → Λ` weakly, `δ`-separated.
-* Step 2: for each `λ ∈ Λ` (countable), `λ^N → λ`, diagonal subsequence with `l^N_{λ^N} → l_λ` locally uniformly (`exists_subseq_tendstoLocallyUniformly`), `|l_λ| ≤ 1`, `l_λ(λ)=1`, `l_λ(μ) = lim l^N_{λ^N}(μ^N) = 0`.
+* Step 2: for each `λ ∈ Λ` (countable), `λ^N → λ`, diagonal subsequence with (put `0` for the small `N` with `λ^N ∉ Λ^N`) `l^N_{λ^N} → l_λ` locally uniformly (`exists_subseq_tendstoLocallyUniformly`), `|l_λ| ≤ 1`, `l_λ(λ)=1`, `l_λ(μ) = lim l^N_{λ^N}(μ^N) = 0`.
 * Step 4: `f ∈ P_n`, `N ≥ n`: `|f(x)| ≤ ∑_{Λ^N}|f|`. Pass to the limit: for `R` fixed, in `ball 0 R` the finitely many points of `Λ^N` converge to those of `Λ` (use `R` with no point of `Λ` on the sphere, or bound `limsup` by the closed ball); outside,
   `∑_{λ∈Λ^N,‖λ‖>R}|f(λ)| ≤ C ∫_{‖u‖>R-1} sup1(|f|)` small uniformly in `N` (`exists_tsum_indicator_le`; `|f|` has finite amalgam norm).
 

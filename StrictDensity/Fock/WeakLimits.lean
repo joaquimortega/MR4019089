@@ -33,7 +33,7 @@ variable {m M : ℝ}
 /-- **Proposition 5.1.** -/
 theorem IsWeakLimit.isSamplingSeq {φ ψ : Cn n → ℝ} (hφ : IsWeight m M φ) {Λ Γ : Set (Cn n)}
     (hlim : IsWeakLimit φ Λ ψ Γ) {p : ℝ≥0∞} (hp : 1 ≤ p)
-    (hΛ : p = ∞ → IsRelativelySeparated Λ) (h : IsSamplingSeq φ p Λ) : IsSamplingSeq ψ p Γ := by
+    (h : IsSamplingSeq φ p Λ) : IsSamplingSeq ψ p Γ := by
   sorry
 
 /-- **Proposition 5.2.** -/
@@ -52,9 +52,9 @@ theorem exists_limit_not_uniqueness {φ : ℕ → Cn n → ℝ} (hφ : ∀ j, Is
       WeakConv (fun j ↦ (fun a ↦ a + ζ j) '' Λ (k j)) Γ ∧ ¬ IsUniquenessSet ψ Γ := by
   sorry
 
-/-- **Theorem 5.3.** -/
+/-- **Theorem 5.3.** For `p < ∞` the set has to be relatively separated: `Λ = ℂⁿ`. -/
 theorem isSamplingSeq_iff_forall_isWeakLimit {φ : Cn n → ℝ} (hφ : IsWeight m M φ)
-    {Λ : Set (Cn n)} (hΛ : IsRelativelySeparated Λ) {p : ℝ≥0∞} (hp : 1 ≤ p) :
+    {Λ : Set (Cn n)} {p : ℝ≥0∞} (hp : 1 ≤ p) (hΛ : p ≠ ∞ → IsRelativelySeparated Λ) :
     IsSamplingSeq φ p Λ ↔ ∀ ψ Γ, IsWeakLimit φ Λ ψ Γ → IsUniquenessSet ψ Γ := by
   sorry
 

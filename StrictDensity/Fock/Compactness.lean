@@ -11,7 +11,7 @@ public import StrictDensity.Fock.SizeControl
 /-!
 # Compactness of weights and continuity of the kernel
 
-Proposition 4.3 (limits of translated weights and of their kernels) and Proposition 4.4 (uniform
+Proposition 4.1 (limits of translated weights and of their kernels) and Proposition 4.2 (uniform
 continuity of the diagonal under dilations of the weight).
 -/
 
@@ -39,7 +39,7 @@ theorem isWeight_of_tendsto {m M : ℝ} {φ : ℕ → Cn n → ℝ} (hφ : ∀ j
     {ψ : Cn n → ℝ} (h : TendstoLocallyUniformly φ ψ atTop) : IsWeight m M ψ := by
   sorry
 
-/-- The second part of **Proposition 4.3**: the kernel depends continuously on the weight. -/
+/-- The second part of **Proposition 4.1**: the kernel depends continuously on the weight. -/
 theorem tendsto_fockKernel {m M : ℝ} {φ : ℕ → Cn n → ℝ} (hφ : ∀ j, IsWeight m M (φ j))
     {ψ : Cn n → ℝ} (h : TendstoLocallyUniformly φ ψ atTop) :
     TendstoLocallyUniformly (fun j (q : Cn n × Cn n) ↦ fockKernel (φ j) q.1 q.2)
@@ -55,7 +55,7 @@ theorem exists_subseq_memFock {m M : ℝ} {φ : ℕ → Cn n → ℝ} (hφ : ∀
       TendstoLocallyUniformly (fun j ↦ f (k j)) g atTop := by
   sorry
 
-/-- **Proposition 4.3.** -/
+/-- **Proposition 4.1.** -/
 theorem exists_subseq_translate (n : ℕ) (m M : ℝ) :
     ∃ C : ℝ, ∀ φ : Cn n → ℝ, IsWeight m M φ → ∀ ζ : ℕ → Cn n,
       ∃ (k : ℕ → ℕ) (H : ℕ → Cn n → ℂ) (ψ : Cn n → ℝ), StrictMono k ∧
@@ -69,7 +69,7 @@ theorem exists_subseq_translate (n : ℕ) (m M : ℝ) :
           (fun q ↦ fockKernel ψ q.1 q.2) atTop := by
   sorry
 
-/-- **Proposition 4.4.** -/
+/-- **Proposition 4.2.** -/
 theorem tendstoUniformly_diagonal {m M : ℝ} {φ : Cn n → ℝ} (hφ : IsWeight m M φ) :
     TendstoUniformly
         (fun (δ : ℝ) z ↦ (fockKernel (fun x ↦ (1 + δ) * φ x) z z).re *

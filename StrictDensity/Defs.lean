@@ -200,7 +200,7 @@ def IsSamplingFor (X : Set (E → ℂ)) (p : ℝ≥0∞) (Λ : Set E) : Prop :=
 def IsInterpolatingFor (X : Set (E → ℂ)) (p : ℝ≥0∞) (Λ : Set E) : Prop :=
   ∀ a : Λ → ℂ, lpNorm p a < ∞ → ∃ f ∈ X, ∀ x : Λ, f x = a x
 
-/-- The uniformity property (47) of the absolute values of the functions of `V^∞`. -/
+/-- The uniformity property (55) of the absolute values of the functions of `V^∞`. -/
 def IsUniformlyLocalized {Γ : Set E} (F : Γ → E → ℂ) : Prop :=
   ∀ ε : ℝ, 0 < ε → ∃ δ : ℝ, 0 < δ ∧ ∀ f ∈ rangeSpace F ∞, eLpNorm f ∞ volume ≤ 1 →
     ∀ x y : E, dist x y ≤ δ → |‖f x‖ - ‖f y‖| ≤ ε

@@ -8,6 +8,7 @@ module
 public import StrictDensity.Fock.KernelDecay
 public import StrictDensity.Abstract.Frame
 public import StrictDensity.Abstract.Density
+public import StrictDensity.Abstract.WeakSets
 
 /-!
 # Weighted Fock spaces are localizable
@@ -53,6 +54,16 @@ theorem isSamplingSeq_of_isSamplingSeq (hφ : IsWeight m M φ) {p q : ℝ≥0∞
 /-- **Theorem 3.4 (b).** -/
 theorem isInterpolatingSeq_of_isInterpolatingSeq (hφ : IsWeight m M φ) {p q : ℝ≥0∞} (hp : 1 ≤ p)
     (hq : 1 ≤ q) (h : IsInterpolatingSeq φ p Λ) : IsInterpolatingSeq φ q Λ := by
+  sorry
+
+/-- For `p = ∞` a set that contains a sampling set is a sampling set. -/
+theorem isSamplingSeq_top_of_subset (hφ : IsWeight m M φ) {Λ' : Set (Cn n)}
+    (h : IsSamplingSeq φ ∞ Λ') (hΛ : Λ' ⊆ Λ) : IsSamplingSeq φ ∞ Λ := by
+  sorry
+
+/-- For `p = ∞` a sampling set contains a separated sampling set. -/
+theorem exists_separated_isSamplingSeq_subset (hφ : IsWeight m M φ) (h : IsSamplingSeq φ ∞ Λ) :
+    ∃ Λ' ⊆ Λ, IsSeparated Λ' ∧ IsSamplingSeq φ ∞ Λ' := by
   sorry
 
 /-- Sampling sets satisfy a pointwise inequality with an envelope. -/

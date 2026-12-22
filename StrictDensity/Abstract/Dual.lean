@@ -27,7 +27,8 @@ variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimension
 universe u v
 
 /-- A localized frame `k` of a Hilbert space has a localized pseudo-inverse `B` of its Gram matrix:
-`⟪h, f⟫ = ∑_i ∑_j ⟪h, k_i⟫ B_ij ⟪k_j, f⟫`. The envelope of `B` depends only on the data. -/
+`⟪h, f⟫ = ∑_i ∑_j ⟪h, k_i⟫ B_ij ⟪k_j, f⟫`. The product of `B` with the Gram matrix is an orthogonal
+projection, so its diagonal is bounded by `1`. The envelope of `B` depends only on the data. -/
 theorem exists_localized_pseudoinverse {Θ : E → ℝ≥0∞} (hΘ : amalgamNorm Θ < ∞) (N : ℕ) {a : ℝ}
     (ha : 0 < a) :
     ∃ W : E → ℝ≥0∞, amalgamNorm W < ∞ ∧ ∀ {J : Type u} (y : J → E), IsRelSep N y →
@@ -35,6 +36,7 @@ theorem exists_localized_pseudoinverse {Θ : E → ℝ≥0∞} (hΘ : amalgamNor
       (∀ i j, ‖inner ℂ (k i) (k j)‖ₑ ≤ Θ (y i - y j)) →
       (∀ f : H, ENNReal.ofReal (a * ‖f‖ ^ 2) ≤ ∑' j, ‖inner ℂ (k j) f‖ₑ ^ 2) →
       ∃ B : J → J → ℂ, (∀ i j, ‖B i j‖ₑ ≤ W (y i - y j)) ∧ (∀ i j, B j i = conj (B i j)) ∧
+        (∀ i, ‖∑' l, B i l * inner ℂ (k l) (k i)‖ ≤ 1) ∧
         (∀ h f : H, Summable (fun q : J × J ↦ inner ℂ h (k q.1) * B q.1 q.2 * inner ℂ (k q.2) f)) ∧
         ∀ h f : H, inner ℂ h f =
           ∑' q : J × J, inner ℂ h (k q.1) * B q.1 q.2 * inner ℂ (k q.2) f := by

@@ -53,7 +53,7 @@ It applies Theorem 1.4 and Lemma 6.1 to `(1+1/j)Λ`, so it proves the theorem on
 The proposition is true: the normalized reproducing kernels at the points of a fine net are a frame, and there only `|f|` enters.
 
 ## N-05 (C). `p = ∞` and sets that are not relatively separated
-`Λ = ℂⁿ` is a sampling set for `A^∞_φ` according to the definition on p. 2, and not for `p < ∞`. So Theorem 3.4(a), Proposition 5.1 and Theorem 5.3 need `Λ` relatively separated when `p = ∞` (for `p < ∞` it follows from the upper inequality). Theorem 1.2(a) is true without it.
+`Λ = ℂⁿ` is a sampling set for `A^∞_φ` according to the definition on p. 2, and not for `p < ∞`. So Theorem 3.4(a) needs `Λ` relatively separated when it passes from `p = ∞` to `q < ∞`, and the converse part of Theorem 5.3 needs it when `p < ∞`. For `p < ∞` a sampling set is relatively separated by the upper inequality. Theorem 1.2(a), the corrected Theorem 1.4(a) and Proposition 5.1 hold for `p = ∞` without it: `Λ` contains a separated sampling set.
 
 ## N-06 (K). Formula (15)
 The constant cannot be uniform for `0 < r < 1` as the text suggests; in the proofs only `r ≥ 1` is used. The Lean statement is the equicontinuity of `|f|e^{-φ}` (`exists_abs_sub_le`), which is what is needed, and avoids the points where `|f|` is not differentiable.
@@ -78,4 +78,5 @@ In weak limits of relatively separated sets different points may converge to the
 * p. 31: `ℝ^{2d}` should be `ℝ^{2n}`. p. 33: `sup|f| ≤ sup_Λ|f|` lacks a constant; the formula for `C_Λ` lacks the sum over `λ`.
 
 ## N-11 (S, C). Differences between the Lean proofs and the paper
+In Lean a weight satisfies both bounds of (1) everywhere. Lemma 3.1 and Corollaries 3.2 and 3.3 are printed for weights with only the upper bound (in 3.1 and 3.2 only near the points); they are used only for weights with (1).
 Results that the paper quotes are proved: Sjöstrand's form of Wiener's lemma, the localization of the dual frame, the density theorem of [12], the bounds (10), (11) of the kernel, and the growth estimate of [5]. The last one is obtained by adding local solutions at dyadic scales, without an integral formula. The kernels of a convergent sequence of weights are compared with an approximate reproducing formula instead of an extremal problem.

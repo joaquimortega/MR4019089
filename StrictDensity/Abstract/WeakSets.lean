@@ -239,12 +239,12 @@ theorem IsRelativelySeparated.isClosed {Λ : Set E} (h : IsRelativelySeparated �
   rw [hfin.isClosed.closure_eq] at this
   exact this.1
 
-theorem IsSeparated.isRelativelySeparated {Λ : Set E} (h : IsSeparated Λ) :
-    IsRelativelySeparated Λ := by
+/-- The number of points of a separated set in a unit ball is bounded in terms of the separation. -/
+theorem exists_encard_le_of_le_dist {δ : ℝ} (hδ : 0 < δ) : ∃ N : ℕ, ∀ Λ : Set E,
+    (∀ a ∈ Λ, ∀ b ∈ Λ, a ≠ b → δ ≤ dist a b) → ∀ x, (Λ ∩ ball x 1).encard ≤ N := by
   classical
-  obtain ⟨δ, hδ, hsep⟩ := h
   obtain ⟨t, -, htf, hcov⟩ := (isCompact_closedBall (0 : E) 1).finite_cover_balls (half_pos hδ)
-  refine ⟨htf.toFinset.card, fun x ↦ ?_⟩
+  refine ⟨htf.toFinset.card, fun Λ hsep x ↦ ?_⟩
   have hch : ∀ a : E, ∃ c : E, a ∈ ball x 1 → c ∈ t ∧ dist (a - x) c < δ / 2 := by
     intro a
     by_cases ha : a ∈ ball x 1
@@ -264,6 +264,12 @@ theorem IsSeparated.isRelativelySeparated {Λ : Set E} (h : IsSeparated Λ) :
   have h3 := dist_triangle_right (a - x) (b - x) (f a)
   rw [dist_sub_right] at h3
   linarith [hsep a ha.1 b hb.1 hne]
+
+theorem IsSeparated.isRelativelySeparated {Λ : Set E} (h : IsSeparated Λ) :
+    IsRelativelySeparated Λ := by
+  obtain ⟨δ, hδ, hsep⟩ := h
+  obtain ⟨N, hN⟩ := exists_encard_le_of_le_dist (E := E) hδ
+  exact ⟨N, hN Λ hsep⟩
 
 omit [NormedSpace ℝ E] [FiniteDimensional ℝ E] in
 /-- Every set contains a separated subset which is a net of it. -/

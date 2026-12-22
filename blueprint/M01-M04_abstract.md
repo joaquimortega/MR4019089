@@ -33,10 +33,13 @@ Notation: `ψ(t) = max(0, 1-‖t‖)`, `ψ_l(y) = ψ((l-y)/R)` for `l ∈ E`, `R
 4. `a ≤ K b + v ⋆ a` pointwise. Iterate: `a ≤ ∑_{m<M} v^{⋆m} ⋆ (K b) + v^{⋆M} ⋆ a`, last term `≤ 2^{-M} sup a → 0`. With `w = ∑_{m≥1} v^{⋆m}`, `∫ w ≤ 1`: `a ≤ K b + K (w ⋆ b)`.
    (Mathlib: `lconvolution`, `⋆ₗ`, associativity `lconvolution_assoc`; or define the iterates by recursion as operators `f ↦ ∫ v(l-k) f(k) dk`.) `b` measurable: countable sums.
 5. `b(l) ≤ ∑_i ψ_l(x_i)|(Ac)_i|` (ℓ^p norm ≤ ℓ¹ norm), and `|c_j| = ψ_{y_j}(y_j)|c_j| ≤ a(y_j)`. So
-   `W(t) = K (ψ(t/R) + ∫ w(-t-s... )ψ(s/R) ds)`: precisely `|c_j| ≤ K ∑_i [ψ((y_j-x_i)/R) + ∫ w(y_j-k) ψ((k-x_i)/R) dk] |(Ac)_i|`, a function of `x_i - y_j`.
+   `W(t) = K (ψ(-t/R) + ∫ w(-t-s) ψ(s/R) ds)`, evaluated at `t = x_i - y_j`: `|c_j| ≤ K ∑_i [ψ((y_j-x_i)/R) + ∫ w(y_j-k) ψ((k-x_i)/R) dk] |(Ac)_i|`, a function of `x_i - y_j`.
    `amalgamNorm W < ∞`: `sup1` of the convolution `≤ w ⋆ sup1(ψ(·/R))`, integral `≤ 1 · ∫ sup1 ψ(·/R) < ∞` (bounded, compact support).
 
+   Measurability: `V` (so `v`, `w`) by `Measurable.lintegral_prod_right'`; `a`, `b` are countable sums or suprema. For `p = ∞` Minkowski is `sup ∫ ≤ ∫ sup`.
+
 # M03 Abstract/Dual
+(`X^N` below: this `N` is an exponent, not the bound of the separation.)
 Let `T : H → ℓ²(J)`, `(Tf)_j = ⟪k_j, f⟫`. Bounded: `‖∑ c_j k_j‖² = ∑ conj c_i G_ij c_j ≤ C‖c‖²` by Schur, `G_ij = ⟪k_i,k_j⟫`; so `T* c = ∑ c_j k_j`, `TT* = G`.
 `exists_localized_pseudoinverse`: `‖Tf‖² ≥ a‖f‖²`. Then `ran T` is closed, `ker G = (ran T)^⊥`, and for `x = Tf`: `‖x‖² = ⟪f, T*x⟫ ≤ a^{-1/2}‖x‖‖T*x‖`, so
 `‖T*x‖ ≥ √a‖x‖`, `‖Gx‖ = ‖T T*x‖ ≥ a‖x‖`. Let `P` be the orthogonal projection onto `ran T` (commutes with `G`).
@@ -46,11 +49,13 @@ Let `T : H → ℓ²(J)`, `(Tf)_j = ⟪k_j, f⟫`. Bounded: `‖∑ c_j k_j‖²
    its adjoint `1-ω̄X` too). Column `c = (1-ωX)⁻¹ e_m`: `|c_j| ≤ ∑_i W₁(y_i-y_j) δ_im = W₁(y_m-y_j)`.
 2. `∏`/partial fractions: `(1-X^N)⁻¹ = (1/N) ∑_{ω^N=1} (1-ωX)⁻¹` (check: `∑_ω 1/(1-ωt) = N/(1-t^N)`; for operators multiply by `1-X^N = ∏(1-ωX)` or use `∑_{ω}(1-ωX)⁻¹(1-X^N) = ∑_ω ∑_{k<N} ω^k X^k = N`).
    On `ker G` it is `1`; on `ran T` `‖(1-X^N)⁻¹x‖ ≤ ‖x‖/(2^N-1)`. So `(1-X^N)⁻¹ → 1-P`, the entries of `1-P` are bounded by `W₁(y_m-y_j)`.
-3. `G+(1-P)` is bounded below by `min(a,1)` and invertible, localized: M02 again gives `W₂` for its inverse. `B := (G+1-P)⁻¹ - (1-P) = G⁺`; `B` selfadjoint; `B G = P = G B`.
+3. `G+(1-P)` is bounded below by `min(a,1)` and invertible, localized: M02 again gives `W₂` for its inverse. `B := (G+1-P)⁻¹ - (1-P) = G⁺`; `B` selfadjoint; `B G = P = G B`, so `|(BG)_ii| = |⟪e_i, P e_i⟫| ≤ 1`.
 4. `⟪h,f⟫`: `T*BT = 1` since `T(T*BT) = GBT = PT = T`, `T` injective. `⟪h,f⟫ = ⟪Th, B Tf⟫ = ∑_i∑_j conj((Th)_i) B_ij (Tf)_j`; absolutely summable over `J×J` by Schur and Cauchy-Schwarz.
 `exists_localized_inverse`: `‖T*c‖² ≥ a‖c‖²` on finite `c`, so on `ℓ²`; `⟪Gc,c⟫ ≥ a‖c‖²`; `G` invertible, `‖Gc‖ ≥ a‖c‖`; M02 gives `B = G⁻¹` with `|B_jm| ≤ W(y_m-y_j)`.
 
 # M04 Abstract/Frame
+`Θ`, `W` need not be measurable: in every integral or `L^p` norm replace them by `sup1 Θ`, `sup1 W` (`le_sup1`, `measurable_sup1`, `exists_amalgamNorm_sup1_le`). The same in M07.
+`kernel_conj`: `kernel_eq` and `kernel_eq'`. `continuous_kernel`: `|F_γ(x)| ≤ sup1 Θ (x₀-γ)` on `ball x₀ 1`, `|G_γ| ≤ C`, dominated series. `integral_kernel_mul_kernel`: `kernel_eq` in the second factor, `reproduces_left`, Fubini.
 * `exists_boundedBelow_range` (Theorem 7.1): as in the paper, `Ã c = ((AP)c, (I-P)c)`; index type `Λ ⊕ Γ` with positions in `E` (M02 allows repeated positions, so the lift to `ℝ^{d+1}` is not needed).
   Relative separation of the sum family `≤ 2N`; envelope `1_{ball 0 1} + Θ + W`, `W` from `exists_tsum_mul_le`. For finitely supported `c`: `‖c‖_p ≤ ‖Pc‖_p + ‖(I-P)c‖_p ≤ (K+1)‖Ãc‖_p`.
   Apply the pointwise estimate to the bounded sequence `Pc`, `c ∈ ℓ^q ⊆ ℓ^∞`: `(I-P)Pc = 0` (associativity by absolute convergence), `(AP)(Pc) = A(Pc)`. Then Schur in `ℓ^q`.

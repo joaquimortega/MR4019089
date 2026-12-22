@@ -2,7 +2,7 @@
 Replace the `sorry`s of your files by proofs, following `blueprint/M*.md`. Statements are frozen at tag `scaffold-reviewed` (before it exists: the statements of your branch point);
 `python3 scripts/check_statements.py <tag> .` must report no change. You may add helper lemmas (private, or public with a docstring) and split files. If a statement is false, unprovable or has an
 unused hypothesis, stop on it and report precisely; never weaken it. Nothing left as `sorry` in what you report as done; no axiom, admit, native_decide, `maxHeartbeats` above 800000, no linter
-suppression (`set_option linter…`, `have _ := h`): fix the code. Search Mathlib, `.lake/packages/TauCeti`, `.lake/packages/AnalysisToolkit/INDEX.md` first; finished sibling projects (`../MR*` listed in
+suppression (`set_option linter…`, `have _ := h`): fix the code (`omit [...] in` before a lemma is the right fix for unused section instances). Search Mathlib, `.lake/packages/TauCeti`, `.lake/packages/AnalysisToolkit/INDEX.md` first; finished sibling projects (`../MR*` listed in
 `/data/lean/papers-lean/workers/reports`; Apache 2.0, same author) may be copied with a provenance line. Record deviations at the end of the module document, under "Implementation notes"; mistakes of the *paper* there too, tagged NOTEBOOK.
 Mechanics
 * Work only in your own worktree and branch. Never edit `Defs.lean`, `FockHypersurfaces/`, other modules, other projects or `.lake/packages`.

@@ -20,7 +20,7 @@ weak.linter.mathlibStandardSet = true
 weak.linter.unusedVariables.analyzeTactics = true
 weak.linter.style.longFile = 1500
 
-# Files copied without changes from the formalization of MR2217685 (see VENDORED.md).
+# Files copied from the formalization of MR2217685 (see VENDORED.md).
 [[lean_lib]]
 name = "FockHypersurfaces"
 

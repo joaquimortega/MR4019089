@@ -103,7 +103,7 @@ private theorem exists_entire_subspace {φ : Cn n → ℝ} (hφ : Continuous φ)
     | smul a b _ hb => rw [inner_smul_left, hb, mul_zero]
 
 /-- The solution of `∂̄u = g` which is orthogonal in `L²(e^{-φ})` to the entire functions. -/
-private theorem exists_canonical_solution {c : ℝ} (hc : 0 < c) {φ : Cn n → ℝ}
+theorem exists_canonical_solution {c : ℝ} (hc : 0 < c) {φ : Cn n → ℝ}
     (hφ : ContDiff ℝ ∞ φ) (hφc : ∀ z v, c * ‖v‖ ^ 2 ≤ levi φ z v)
     {g : Cn n → (Cn n →L⋆[ℂ] ℂ)} (hg : IsClosedForm g)
     (hint : Integrable fun z ↦ ‖g z‖ ^ 2 * Real.exp (-φ z)) :
@@ -371,7 +371,7 @@ private theorem integrable_sq_sub {ψ : Cn n → ℝ} {U V : Cn n → ℂ} (hψ 
     _ = _ := by ring
 
 /-- The estimate around one point for a solution orthogonal to the entire functions. -/
-private theorem localized_estimate {c κ : ℝ} (hc : 0 < c) (hκ : 0 < κ) (hκc : κ ≤ c)
+theorem localized_estimate {c κ : ℝ} (hc : 0 < c) (hκ : 0 < κ) (hκc : κ ≤ c)
     (hκ2 : κ ^ 2 ≤ c / 4) {φ : Cn n → ℝ} (hφ : ContDiff ℝ ∞ φ)
     (hφc : ∀ z v, c * ‖v‖ ^ 2 ≤ levi φ z v) {g : Cn n → (Cn n →L⋆[ℂ] ℂ)} (hg : IsClosedForm g)
     (hint : Integrable fun z ↦ ‖g z‖ ^ 2 * Real.exp (-φ z)) {u : Cn n → ℂ}

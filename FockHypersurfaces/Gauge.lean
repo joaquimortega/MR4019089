@@ -215,7 +215,7 @@ private theorem integrable_sq_mul_gaussian (n : ℕ) :
   ring_nf
 
 /-- An entire function `H` such that `φ - Re H = 2 Re a` with `a` of bounded Gaussian norm. -/
-private theorem exists_entire_approx {M : ℝ} (hM0 : 0 ≤ M) {φ : Cn n → ℝ} (hφ : ContDiff ℝ ∞ φ)
+theorem exists_entire_approx {M : ℝ} (hM0 : 0 ≤ M) {φ : Cn n → ℝ} (hφ : ContDiff ℝ ∞ φ)
     (hφM : ∀ z v, |levi φ z v| ≤ M * ‖v‖ ^ 2) :
     ∃ (H a : Cn n → ℂ), Differentiable ℂ H ∧ Continuous a ∧
       (∀ x, φ x - (H x).re = 2 * (a x).re) ∧

@@ -86,11 +86,10 @@ structure IsReproducingKernel (φ : Cn n → ℝ) (K : Cn n → Cn n → ℂ) : 
   reproduces : ∀ f : Cn n → ℂ, MemFock φ 2 f → ∀ w,
     f w = ∫ z, f z * conj (K z w) * (Real.exp (-2 * φ z) : ℂ)
 
-open scoped Classical in
 /-- The reproducing kernel `K_φ(z, w)` of `A²_φ`. (It exists and is unique for the weights of the
 paper: `SD.isReproducingKernel_fockKernel` and `SD.IsReproducingKernel.eq`.) -/
 def fockKernel (φ : Cn n → ℝ) : Cn n → Cn n → ℂ :=
-  if h : ∃ K, IsReproducingKernel φ K then h.choose else 0
+  open scoped Classical in if h : ∃ K, IsReproducingKernel φ K then h.choose else 0
 
 /-- The mass `∫_{B_r(z)} K_φ(w, w) e^{-2φ(w)} dm(w)`. -/
 def bergmanMass (φ : Cn n → ℝ) (z : Cn n) (r : ℝ) : ℝ≥0∞ :=

@@ -42,6 +42,12 @@ theorem WeakConv.mem_closure {Λ : ℕ → Set E} {Γ : Set E} (h : WeakConv Λ 
     (hx : ∃ᶠ j in atTop, x j ∈ Λ j) {a : E} (ha : Tendsto x atTop (𝓝 a)) : a ∈ closure Γ := by
   sorry
 
+/-- Weak convergence is preserved by convergent translations. -/
+theorem WeakConv.add_tendsto {Λ : ℕ → Set E} {Γ : Set E} (h : WeakConv Λ Γ) {v : ℕ → E} {v₀ : E}
+    (hv : Tendsto v atTop (𝓝 v₀)) :
+    WeakConv (fun j ↦ (fun a ↦ a + v j) '' Λ j) ((fun a ↦ a + v₀) '' Γ) := by
+  sorry
+
 /-- The bound of the relative separation passes to weak limits. -/
 theorem WeakConv.encard_le {Λ : ℕ → Set E} {Γ : Set E} (h : WeakConv Λ Γ) {N : ℕ}
     (hN : ∀ j x, (Λ j ∩ ball x 1).encard ≤ N) (x : E) : (Γ ∩ ball x 1).encard ≤ N := by

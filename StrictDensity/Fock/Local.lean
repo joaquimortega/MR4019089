@@ -27,6 +27,13 @@ open FH
 
 variable {n : ℕ}
 
+/-- A weight is a uniform limit of smooth weights with the same bounds. -/
+theorem exists_smooth_weight {m M : ℝ} {φ : Cn n → ℝ} (hφ : IsWeight m M φ) {δ : ℝ}
+    (hδ : 0 < δ) :
+    ∃ ψ : Cn n → ℝ, ContDiff ℝ (⊤ : ℕ∞) ψ ∧ IsWeight m M ψ ∧
+      (∀ z v, levi ψ z v ∈ Icc (m * ‖v‖ ^ 2) (M * ‖v‖ ^ 2)) ∧ ∀ z, |ψ z - φ z| ≤ δ := by
+  sorry
+
 /-- **Lemma 3.1**, formula (14): the weighted sub-mean value property. -/
 theorem exists_submean (n : ℕ) (M : ℝ) {r p : ℝ} (hr : 0 < r) (hp : 0 < p) :
     ∃ C : ℝ≥0, ∀ (m : ℝ) (φ : Cn n → ℝ), IsWeight m M φ → ∀ (f : Cn n → ℂ) (z : Cn n),

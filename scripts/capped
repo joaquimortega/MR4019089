@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Run a command that starts Lean (make_challenge.py, NatBinders, check_constants) with the build lock and the memory cap.
+set -uo pipefail
+exec 9>"/tmp/MR4019089-lean-build.lock"; flock 9
+until [ "$(awk '/MemAvailable/{print int($2/1048576)}' /proc/meminfo)" -ge 9 ]; do sleep 10; done
+exec systemd-run --user --scope -q -p MemoryMax=7G -p MemorySwapMax=0 nice -n 19 env LEAN_NUM_THREADS=2 "$@"

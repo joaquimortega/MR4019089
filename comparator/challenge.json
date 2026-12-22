@@ -1,0 +1,40 @@
+{
+ "root": "StrictDensity",
+ "challenge": "SDChallenge",
+ "solution": "SDSolution",
+ "prefixes": [
+  "StrictDensity",
+  "FockHypersurfaces",
+  "AnalysisToolkit",
+  "TauCeti"
+ ],
+ "theorems": [
+  "SD.Paper.theorem_1_1",
+  "SD.Paper.theorem_1_1_density",
+  "SD.Paper.theorem_1_2_a",
+  "SD.Paper.theorem_1_2_b",
+  "SD.Paper.corollary_1_3",
+  "SD.Paper.theorem_1_4_a",
+  "SD.Paper.theorem_1_4_b",
+  "SD.Paper.theorem_1_4_homogeneous",
+  "SD.Paper.kernel_bounds",
+  "SD.Paper.theorem_2_1",
+  "SD.Paper.corollary_2_3",
+  "SD.Paper.lemma_2_4",
+  "SD.Paper.proposition_2_6",
+  "SD.Paper.lemma_3_1",
+  "SD.Paper.corollary_3_3",
+  "SD.Paper.theorem_3_4",
+  "SD.Paper.lemma_3_5",
+  "SD.Paper.proposition_4_3",
+  "SD.Paper.proposition_4_4",
+  "SD.Paper.proposition_5_1_5_2",
+  "SD.Paper.theorem_5_3",
+  "SD.Paper.lemma_5_4",
+  "SD.Paper.theorem_7_1",
+  "SD.Paper.lemma_7_4",
+  "SD.Paper.theorem_7_5",
+  "SD.Paper.theorem_7_6",
+  "SD.Paper.proposition_7_7"
+ ]
+}

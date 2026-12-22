@@ -8,7 +8,7 @@ for mod in sys.argv[1:]:
         if m := re.match(r'namespace (\S+)', l): ns.append(m[1])
         elif m := re.match(r'end (\S+)', l):
             if ns and ns[-1] == m[1]: ns.pop()
-        elif m := re.match(r'(?:@\[.*?\] )?(?:theorem|lemma) (\S+)', l): names.append('.'.join(ns + [m[1]]))
+        elif m := re.match(r'(?:@\[.*?\] )?(?:theorem|lemma) (\S+)', l): names.append(m[1][7:] if m[1].startswith('_root_.') else '.'.join(ns + [m[1]]))
     open('scratch/ax.lean', 'w').write(f'import {mod}\n' + ''.join(f'#print axioms {n}\n' for n in names))
     out = subprocess.run(['scripts/lbuild', '--file', 'scratch/ax.lean'], capture_output=True, text=True)
     txt = re.sub(r'\s+', ' ', out.stdout + out.stderr)

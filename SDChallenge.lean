@@ -258,7 +258,7 @@ def IsSamplingFor (X : Set (E → ℂ)) (p : ℝ≥0∞) (Λ : Set E) : Prop :=
 def IsInterpolatingFor (X : Set (E → ℂ)) (p : ℝ≥0∞) (Λ : Set E) : Prop :=
   ∀ a : Λ → ℂ, lpNorm p a < ∞ → ∃ f ∈ X, ∀ x : Λ, f x = a x
 
-/-- The uniformity property (47) of the absolute values of the functions of `V^∞`. -/
+/-- The uniformity property (55) of the absolute values of the functions of `V^∞`. -/
 def IsUniformlyLocalized {Γ : Set E} (F : Γ → E → ℂ) : Prop :=
   ∀ ε : ℝ, 0 < ε → ∃ δ : ℝ, 0 < δ ∧ ∀ f ∈ rangeSpace F ∞, eLpNorm f ∞ volume ≤ 1 →
     ∀ x y : E, dist x y ≤ δ → |‖f x‖ - ‖f y‖| ≤ ε
@@ -301,7 +301,7 @@ theorem theorem_1_1 (hφ : IsWeight m M φ) {ε : ℝ} (hε : 0 < ε) (hε1 : ε
         IsSamplingSeq (fun z ↦ (1 - ε) * φ z) p Λ := by
   sorry
 
-/-- **Theorem 1.1**, formula (4). -/
+/-- **Theorem 1.1**, formula (7). -/
 theorem theorem_1_1_density [NeZero n] (hφ : IsWeight m M φ) :
     ⨅ (Λ : Set (Cn n)) (_ : IsSamplingSeq φ 2 Λ), upperDensity φ Λ = 1 ∧
       ⨆ (Λ : Set (Cn n)) (_ : IsInterpolatingSeq φ 2 Λ), lowerDensity φ Λ = 1 := by
@@ -324,12 +324,10 @@ theorem corollary_1_3 [NeZero n] (hφ : IsWeight m M φ) (Λ : Set (Cn n)) :
       ∀ a : Λ → ℂ, ¬ IsRieszBasisOfKernels φ Λ a := by
   sorry
 
-/-- **Theorem 1.4 (a)**, corrected: the deformation has to be compatible with the weight. For
-`p = ∞` the set has to be relatively separated. -/
+/-- **Theorem 1.4 (a)**, corrected: the deformation has to be compatible with the weight. -/
 theorem theorem_1_4_a (hφ : IsWeight m M φ) {p : ℝ≥0∞} (hp : 1 ≤ p) {τ : ℕ → Cn n → Cn n}
     (hτ : IsLipschitzDeformation τ Λ) (hc : IsCompatibleDeformation φ τ Λ)
-    (hΛ : p = ∞ → IsRelativelySeparated Λ) (h : IsSamplingSeq φ p Λ) :
-    ∀ᶠ j in atTop, IsSamplingSeq φ p (τ j '' Λ) := by
+    (h : IsSamplingSeq φ p Λ) : ∀ᶠ j in atTop, IsSamplingSeq φ p (τ j '' Λ) := by
   sorry
 
 /-- **Theorem 1.4 (b)**, corrected. -/
@@ -342,13 +340,13 @@ theorem theorem_1_4_b (hφ : IsWeight m M φ) {p : ℝ≥0∞} (hp : 1 ≤ p) {�
 theorem theorem_1_4_homogeneous (hφ : IsWeight m M φ)
     (hom : ∀ (s : ℝ) (z : Cn n), 0 < s → φ ((s : ℂ) • z) = s ^ 2 * φ z) {t : ℕ → ℝ}
     (ht : Tendsto t atTop (𝓝 1)) {p : ℝ≥0∞} (hp : 1 ≤ p) :
-    ((p = ∞ → IsRelativelySeparated Λ) → IsSamplingSeq φ p Λ →
+    (IsSamplingSeq φ p Λ →
         ∀ᶠ j in atTop, IsSamplingSeq φ p ((fun z ↦ (t j : ℂ) • z) '' Λ)) ∧
       (IsInterpolatingSeq φ p Λ →
         ∀ᶠ j in atTop, IsInterpolatingSeq φ p ((fun z ↦ (t j : ℂ) • z) '' Λ)) := by
   sorry
 
-/-- Existence and uniqueness of the reproducing kernel, and its bounds (9) and (10). -/
+/-- Existence and uniqueness of the reproducing kernel, and its bounds (10) and (11). -/
 theorem kernel_bounds (n : ℕ) {m : ℝ} (hm : 0 < m) (M : ℝ) :
     ∃ c C : ℝ, 0 < c ∧ 0 < C ∧ ∀ φ : Cn n → ℝ, IsWeight m M φ →
       IsReproducingKernel φ (fockKernel φ) ∧ (∀ K, IsReproducingKernel φ K → K = fockKernel φ) ∧
@@ -384,12 +382,22 @@ theorem proposition_2_6 (n : ℕ) (m M : ℝ) :
         upperDensity ψ Λ = upperDensity φ Λ ∧ lowerDensity ψ Λ = lowerDensity φ Λ := by
   sorry
 
-/-- **Lemma 3.1**, formula (14). -/
+/-- **Lemma 3.1**, formula (14). Formula (15), which is false for radii below `1`, is replaced by
+the equicontinuity of `|f| e^{-φ}`, `SD.exists_abs_sub_le`. -/
 theorem lemma_3_1 (n : ℕ) (M : ℝ) {p : ℝ} (hp : 1 ≤ p) :
     ∃ C : ℝ≥0, ∀ (m : ℝ) (φ : Cn n → ℝ), IsWeight m M φ → ∀ (f : Cn n → ℂ) (z : Cn n),
       DifferentiableOn ℂ f (ball z 1) →
         ENNReal.ofReal (‖f z‖ * Real.exp (-φ z)) ^ p ≤
           C * ∫⁻ w in ball z 1, ENNReal.ofReal (‖f w‖ * Real.exp (-φ w)) ^ p := by
+  sorry
+
+/-- **Corollary 3.2.** -/
+theorem corollary_3_2 (n : ℕ) (M : ℝ) {p : ℝ} (hp : 1 ≤ p) :
+    ∃ C : ℝ≥0, ∀ (m : ℝ) (φ : Cn n → ℝ), IsWeight m M φ → ∀ (Λ : Set (Cn n)) (N : ℕ),
+      (∀ x, (Λ ∩ ball x 1).encard ≤ N) → ∀ f : Cn n → ℂ, DifferentiableOn ℂ f (thickening 1 Λ) →
+        (∑' a : Λ, ENNReal.ofReal (‖f a‖ * Real.exp (-φ a)) ^ p) ^ (1 / p) ≤
+          C * N * (∫⁻ w in thickening 1 Λ,
+            ENNReal.ofReal (‖f w‖ * Real.exp (-φ w)) ^ p) ^ (1 / p) := by
   sorry
 
 /-- **Corollary 3.3.** -/
@@ -412,8 +420,8 @@ theorem lemma_3_5 {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [Finite
         IsWeakLimitSet Λ Γ) := by
   sorry
 
-/-- **Proposition 4.3.** -/
-theorem proposition_4_3 (n : ℕ) (m M : ℝ) :
+/-- **Proposition 4.1.** -/
+theorem proposition_4_1 (n : ℕ) (m M : ℝ) :
     ∃ C : ℝ, ∀ φ : Cn n → ℝ, IsWeight m M φ → ∀ ζ : ℕ → Cn n,
       ∃ (k : ℕ → ℕ) (H : ℕ → Cn n → ℂ) (ψ : Cn n → ℝ), StrictMono k ∧
         (∀ j, Differentiable ℂ (H j)) ∧ IsWeight m M ψ ∧
@@ -426,8 +434,8 @@ theorem proposition_4_3 (n : ℕ) (m M : ℝ) :
           (fun q ↦ fockKernel ψ q.1 q.2) atTop := by
   sorry
 
-/-- **Proposition 4.4.** -/
-theorem proposition_4_4 (hφ : IsWeight m M φ) :
+/-- **Proposition 4.2.** -/
+theorem proposition_4_2 (hφ : IsWeight m M φ) :
     TendstoUniformly
         (fun (δ : ℝ) z ↦ (fockKernel (fun x ↦ (1 + δ) * φ x) z z).re *
           Real.exp (-2 * ((1 + δ) * φ z)))
@@ -441,13 +449,13 @@ theorem proposition_4_4 (hφ : IsWeight m M φ) :
 /-- **Propositions 5.1 and 5.2.** -/
 theorem proposition_5_1_5_2 (hφ : IsWeight m M φ) {ψ : Cn n → ℝ} {Γ : Set (Cn n)}
     (hlim : IsWeakLimit φ Λ ψ Γ) {p : ℝ≥0∞} (hp : 1 ≤ p) :
-    ((p = ∞ → IsRelativelySeparated Λ) → IsSamplingSeq φ p Λ → IsSamplingSeq ψ p Γ) ∧
+    (IsSamplingSeq φ p Λ → IsSamplingSeq ψ p Γ) ∧
       (IsInterpolatingSeq φ p Λ → IsInterpolatingSeq ψ p Γ) := by
   sorry
 
 /-- **Theorem 5.3.** -/
-theorem theorem_5_3 (hφ : IsWeight m M φ) (hΛ : IsRelativelySeparated Λ) {p : ℝ≥0∞}
-    (hp : 1 ≤ p) :
+theorem theorem_5_3 (hφ : IsWeight m M φ) {p : ℝ≥0∞} (hp : 1 ≤ p)
+    (hΛ : p ≠ ∞ → IsRelativelySeparated Λ) :
     IsSamplingSeq φ p Λ ↔ ∀ ψ Γ, IsWeakLimit φ Λ ψ Γ → IsUniquenessSet ψ Γ := by
   sorry
 

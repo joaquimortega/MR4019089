@@ -6,3 +6,4 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import StrictDensity.Main
+public import StrictDensity.Fock.Counterexample

@@ -11,7 +11,7 @@ public import FockHypersurfaces.Twisted
 /-!
 # Size of the reproducing kernel
 
-The bounds (9) of the diagonal and the off-diagonal decay (10), with constants that depend only on
+The bounds (10) of the diagonal and the off-diagonal decay (11), with constants that depend only on
 `n`, `m` and `M`, and an approximate reproducing formula for functions of moderate growth.
 -/
 
@@ -26,7 +26,7 @@ open FH
 
 variable {n : ℕ}
 
-/-- Formulas (9) and (10). -/
+/-- Formulas (10) and (11). -/
 theorem exists_kernel_bounds (n : ℕ) {m : ℝ} (hm : 0 < m) (M : ℝ) :
     ∃ c C : ℝ, 0 < c ∧ 0 < C ∧ ∀ φ : Cn n → ℝ, IsWeight m M φ →
       (∀ z, c ≤ (fockKernel φ z z).re * Real.exp (-2 * φ z)) ∧

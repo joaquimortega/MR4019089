@@ -83,7 +83,7 @@ theorem rangeSpace_mono (h : IsLocFrame Γ Θ F G K) {p q : ℝ≥0∞} (hp : 1 
     rangeSpace F p ⊆ rangeSpace F q := by
   sorry
 
-/-- The sampling operator is bounded, formula (45). -/
+/-- The sampling operator is bounded, formula (52). -/
 theorem exists_lpNorm_restrict_le (h : IsLocFrame Γ Θ F G K) {Λ : Set E}
     (hΛ : IsRelativelySeparated Λ) :
     ∃ C : ℝ≥0, ∀ p : ℝ≥0∞, 1 ≤ p → ∀ f ∈ rangeSpace F p,

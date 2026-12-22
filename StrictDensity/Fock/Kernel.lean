@@ -11,7 +11,7 @@ public import StrictDensity.Fock.Local
 # The reproducing kernel of `A²_φ`
 
 Existence, uniqueness, symmetry, holomorphy, the extremal property of the diagonal, and the
-behaviour under translations and multiplication by `e^H` (formula (22) of the paper).
+behaviour under translations and multiplication by `e^H` (formula (20) of the paper).
 -/
 
 open MeasureTheory Metric Set Complex Filter Topology
@@ -69,7 +69,7 @@ theorem IsWeight_translate (hφ : IsWeight m M φ) (ζ : Cn n) {H : Cn n → ℂ
     (hH : Differentiable ℂ H) : IsWeight m M fun z ↦ φ (z - ζ) + (H z).re := by
   sorry
 
-/-- Formula (22): the kernel of a translated weight. -/
+/-- Formula (20): the kernel of a translated weight. -/
 theorem fockKernel_translate (hφ : IsWeight m M φ) (ζ : Cn n) {H : Cn n → ℂ}
     (hH : Differentiable ℂ H) (z w : Cn n) :
     fockKernel (fun x ↦ φ (x - ζ) + (H x).re) z w =

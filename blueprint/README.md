@@ -8,14 +8,14 @@ The statements are in the Lean files (scaffold); the documents `Mxx` contain the
 |---|---|---|---|
 | M01 | Abstract/Amalgam | 3.2 | Defs |
 | M02 | Abstract/Sjostrand | 7.1 (quoted Prop. A.1 of [GOR15], Sjöstrand) | M01 |
-| M03 | Abstract/Dual | 7.2, formula (39) (quoted) | M02 |
+| M03 | Abstract/Dual | 7.2, formula (49) (quoted) | M02 |
 | M04 | Abstract/Frame | 7.1-7.5 | M03 |
 | M05 | Abstract/WeakSets | 3.4, 3.5 | Defs |
 | M06 | Abstract/Fekete | 7.6 | M04, M05 |
 | M07 | Abstract/Density | 2.1 (quoted) | M01 |
 | M08 | Fock/Local | 3.1-3.3 | M01, FH |
 | M09 | Fock/Kernel | 2.2, 4.2 | M08 |
-| M10 | Fock/KernelDecay | (9), (10) (quoted) | M09, FH.Twisted |
+| M10 | Fock/KernelDecay | (10), (11) (quoted) | M09, FH.Twisted |
 | M11 | Fock/Frame | 7.7, 3.4, 2.1, 2.3 | M04, M07, M10 |
 | M12 | Fock/SizeControl | 2.4, 2.6 | M09, FH.Gauge |
 | M13 | Fock/Compactness | 4.3, 4.4 | M10, M12 |

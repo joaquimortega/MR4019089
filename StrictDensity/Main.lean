@@ -39,7 +39,7 @@ theorem theorem_1_1 (hφ : IsWeight m M φ) {ε : ℝ} (hε : 0 < ε) (hε1 : ε
         IsSamplingSeq (fun z ↦ (1 - ε) * φ z) p Λ :=
   exists_interpolating_and_sampling hφ hε hε1
 
-/-- **Theorem 1.1**, formula (4). -/
+/-- **Theorem 1.1**, formula (7). -/
 theorem theorem_1_1_density [NeZero n] (hφ : IsWeight m M φ) :
     ⨅ (Λ : Set (Cn n)) (_ : IsSamplingSeq φ 2 Λ), upperDensity φ Λ = 1 ∧
       ⨆ (Λ : Set (Cn n)) (_ : IsInterpolatingSeq φ 2 Λ), lowerDensity φ Λ = 1 :=
@@ -90,7 +90,7 @@ theorem theorem_1_4_homogeneous (hφ : IsWeight m M φ)
     eventually_isInterpolatingSeq_deformation hφ hp (isLipschitzDeformation_dilation ht Λ)
       (isCompatibleDeformation_dilation hφ hom ht Λ)⟩
 
-/-- Existence and uniqueness of the reproducing kernel, and its bounds (9) and (10). -/
+/-- Existence and uniqueness of the reproducing kernel, and its bounds (10) and (11). -/
 theorem kernel_bounds (n : ℕ) {m : ℝ} (hm : 0 < m) (M : ℝ) :
     ∃ c C : ℝ, 0 < c ∧ 0 < C ∧ ∀ φ : Cn n → ℝ, IsWeight m M φ →
       IsReproducingKernel φ (fockKernel φ) ∧ (∀ K, IsReproducingKernel φ K → K = fockKernel φ) ∧

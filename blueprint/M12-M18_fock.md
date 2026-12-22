@@ -13,7 +13,7 @@
   `ball 0 (R+R_Z)`. So first `R`, then `j`. This replaces the extremal argument of the paper with the same tool (Hörmander with a cut-off).
 * `exists_subseq_memFock`: Montel.
 * Proposition 4.3: `H_j = -` (gauge of `φ(·-ζ_j)` from `exists_gauge_growth`; `M` replaced by `max M 0`); the previous results.
-* Proposition 4.4: by contradiction `δ_j → 0`, `z_j`, differences `≥ ε`. `u_j = φ(·+z_j)-Re H_j → ψ` along a subsequence; `(1+δ_j)u_j → ψ` locally uniformly; both diagonals at `0` tend to `K_ψ(0,0)e^{-2ψ(0)}` (`fockKernel_translate`; use bounds `m/2, 2M` for all these weights, `IsWeight_mono`). Quotient: lower bound (9).
+* Proposition 4.4: by contradiction `δ_j → 0`, `z_j`, differences `≥ ε`. `u_j = φ(·+z_j)-Re H_j → ψ` along a subsequence; `(1+δ_j)u_j → ψ` locally uniformly; both diagonals at `0` tend to `K_ψ(0,0)e^{-2ψ(0)}` (`fockKernel_translate`; use bounds `m/2, 2M` for all these weights, `IsWeight_mono`). Quotient: lower bound (10).
 
 # M14 Fock/WeakLimits
 * Proposition 5.1. By Theorem 3.4 `Λ` is sampling for `p = ∞` and relatively separated (bound `N`); envelope inequality (`exists_envelope_of_isSamplingSeq`) with `W`; it is invariant under the translations: `φ_j = φ(·-ζ_j)+Re H_j`, `Λ_j = Λ+ζ_j`, same `W`. Let `f ∈ A^∞_ψ`, `S` its norm. For `R`, and `j ≥ j(R)`,

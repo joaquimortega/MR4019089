@@ -34,21 +34,6 @@ variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimension
 
 universe u
 
-omit [NormedSpace ℝ E] [FiniteDimensional ℝ E] [(volume : Measure E).IsAddHaarMeasure] in
-/-- The integral of a function of finite integral outside a large ball tends to zero. -/
-theorem tendsto_setLIntegral_norm_gt {g : E → ℝ≥0∞} (hg : Measurable g) (hfin : ∫⁻ u, g u ≠ ∞) :
-    Tendsto (fun ρ : ℝ ↦ ∫⁻ u in {u : E | ρ < ‖u‖}, g u) atTop (𝓝 0) := by
-  have hm : ∀ ρ : ℝ, MeasurableSet {u : E | ρ < ‖u‖} := fun ρ ↦
-    measurableSet_lt measurable_const measurable_norm
-  simp_rw [← lintegral_indicator (hm _)]
-  rw [← lintegral_zero (α := E) (μ := volume)]
-  refine tendsto_lintegral_filter_of_dominated_convergence g
-    (Eventually.of_forall fun ρ ↦ hg.indicator (hm ρ))
-    (Eventually.of_forall fun ρ ↦ ae_of_all _ (indicator_le_self _ _)) hfin
-    (ae_of_all _ fun u ↦ tendsto_const_nhds.congr' ?_)
-  filter_upwards [eventually_ge_atTop ‖u‖] with ρ hρ
-  exact (indicator_of_notMem (s := {u : E | ρ < ‖u‖}) (not_lt.2 hρ) g).symm
-
 /-- The volume of a shell of width `2(√r + 1)` around the sphere of radius `r` is `o(r^d)`. -/
 theorem tendsto_shell_div_pow (d : ℕ) :
     Tendsto (fun r : ℝ ↦ ((r + √r + 1) ^ d - max (r - √r - 1) 0 ^ d) / r ^ d) atTop (𝓝 0) := by
@@ -359,6 +344,120 @@ private theorem tsum_lintegral_crossing_le {T : E → ℝ≥0∞} (hT : Measurab
   rw [tsum_add, tsum_add, ENNReal.tsum_mul_right, ENNReal.tsum_mul_right,
     ← lintegral_tsum fun i ↦ (hm1 i).aemeasurable]
 
+/-- The integral of `T` outside the ball of radius `ρ` is at most the integral of the local
+supremum of the reflection of `T` outside the ball of radius `ρ - 1`. -/
+private theorem lintegral_indicator_norm_gt_le (T : E → ℝ≥0∞) (ρ : ℝ) :
+    ∫⁻ u, {u : E | ρ < ‖u‖}.indicator T u ≤
+      ∫⁻ u in {u : E | ρ - 1 < ‖u‖}, sup1 (fun x ↦ T (-x)) u := by
+  set R : Set E := {u | ρ < ‖u‖} with hR
+  have hRm : MeasurableSet R := measurableSet_lt measurable_const measurable_norm
+  have h1 : ∫⁻ u, R.indicator T u = ∫⁻ u, R.indicator (fun x ↦ T (-x)) u := by
+    rw [← lintegral_neg_eq_self (μ := volume) (R.indicator T)]
+    refine lintegral_congr fun u ↦ ?_
+    classical
+    simp only [indicator_apply, hR, mem_ofPred_eq, norm_neg]
+  rw [h1, lintegral_indicator hRm]
+  refine (lintegral_mono (le_sup1 _)).trans (lintegral_mono_set fun u hu ↦ ?_)
+  exact (sub_lt_self ρ one_pos).trans hu
+
+omit [(volume : Measure E).IsAddHaarMeasure] [FiniteDimensional ℝ E] [NormedSpace ℝ E]
+  [BorelSpace E] in
+/-- The sum of the values of `T` at the points `z - y i` far from the origin, given a bound `C` of
+the sums over relatively separated families. -/
+private theorem tsum_indicator_norm_gt_le {T : E → ℝ≥0∞} {J : Type*} {y : J → E} (z : E)
+    (ρ : ℝ) {C : ℝ≥0∞}
+    (hC : ∀ S : Set E, ∑' i, S.indicator (fun x ↦ T (-x)) (y i - z) ≤
+      C * ∫⁻ u in thickening 1 S, sup1 (fun x ↦ T (-x)) u) :
+    ∑' i, {u : E | ρ < ‖u‖}.indicator T (z - y i) ≤
+      C * ∫⁻ u in {u : E | ρ - 1 < ‖u‖}, sup1 (fun x ↦ T (-x)) u := by
+  set R : Set E := {u | ρ < ‖u‖} with hR
+  have h1 : ∀ i, R.indicator T (z - y i) = R.indicator (fun x ↦ T (-x)) (y i - z) := fun i ↦ by
+    classical
+    simp only [indicator_apply, hR, mem_ofPred_eq, neg_sub, norm_sub_rev z]
+  simp only [h1]
+  refine (hC R).trans (mul_le_mul' le_rfl (lintegral_mono_set fun u hu ↦ ?_))
+  obtain ⟨x, hx, hux⟩ := mem_thickening_iff.1 hu
+  have h2 := norm_sub_norm_le x u
+  rw [← dist_eq_norm, dist_comm] at h2
+  have h3 : ρ < ‖x‖ := hx
+  change ρ - 1 < ‖u‖
+  linarith
+
+/-- The bound of the three terms of `tsum_lintegral_crossing_le`, as a real number. -/
+private theorem mul_counting_le_ofReal (C₁ C₃ : ℝ≥0) (N : ℕ) {w m v : ℝ≥0∞} (hw : w ≠ ∞)
+    (hm : m ≠ ∞) (hv : v ≠ ∞) {a b P : ℝ} (ha : 0 ≤ a) (hb : 0 ≤ b) (hP : 0 ≤ P) :
+    (C₁ : ℝ≥0∞) * (N * ENNReal.ofReal (a * b) * w + C₃ * N * w * (ENNReal.ofReal b * v) +
+        N * ENNReal.ofReal P * m) =
+      ENNReal.ofReal (C₁ * ((N * a + C₃ * N * v.toReal) * b * w.toReal + N * m.toReal * P)) := by
+  obtain ⟨w', hw0, rfl⟩ : ∃ w' : ℝ, 0 ≤ w' ∧ w = ENNReal.ofReal w' :=
+    ⟨_, ENNReal.toReal_nonneg, (ENNReal.ofReal_toReal hw).symm⟩
+  obtain ⟨m', hm0, rfl⟩ : ∃ m' : ℝ, 0 ≤ m' ∧ m = ENNReal.ofReal m' :=
+    ⟨_, ENNReal.toReal_nonneg, (ENNReal.ofReal_toReal hm).symm⟩
+  obtain ⟨v', hv0, rfl⟩ : ∃ v' : ℝ, 0 ≤ v' ∧ v = ENNReal.ofReal v' :=
+    ⟨_, ENNReal.toReal_nonneg, (ENNReal.ofReal_toReal hv).symm⟩
+  rw [ENNReal.toReal_ofReal hw0, ENNReal.toReal_ofReal hm0, ENNReal.toReal_ofReal hv0,
+    ← ENNReal.ofReal_natCast N, ← ENNReal.ofReal_coe_nnreal (p := C₁),
+    ← ENNReal.ofReal_coe_nnreal (p := C₃)]
+  repeat rw [← ENNReal.ofReal_mul (by positivity)]
+  repeat rw [← ENNReal.ofReal_add (by positivity) (by positivity)]
+  rw [← ENNReal.ofReal_mul (by positivity)]
+  congr 1
+  ring
+
+/-- The bound of the sum of the integrals over the pairs on different sides of the sphere, for a
+relatively separated family, in terms of the tail `w` of `T`. -/
+private theorem tsum_lintegral_mul_crossing_le {T : E → ℝ≥0∞} (hT : Measurable T)
+    (hI : ∫⁻ u, T u ≠ ∞) (C₁ C₃ : ℝ≥0) {J : Type*} [Countable J] {N : ℕ} {y : J → E}
+    (hy : IsRelSep N y) (hd : Module.finrank ℝ E ≠ 0) (a : E) {r ρ : ℝ} (hr : 1 ≤ r)
+    (hρ : 0 ≤ ρ) {w : ℝ≥0∞} (hw : w ≠ ∞) (htail : ∫⁻ u, {u : E | ρ < ‖u‖}.indicator T u ≤ w)
+    (hfar : ∀ z, ∑' i, {u : E | ρ < ‖u‖}.indicator T (z - y i) ≤ C₃ * N * w) :
+    ∑' i, ∫⁻ z, (C₁ : ℝ≥0∞) * {z | ¬(y i ∈ ball a r ↔ z ∈ ball a r)}.indicator
+        (fun z ↦ T (z - y i)) z ≤
+      ENNReal.ofReal (C₁ * ((N * 2 ^ Module.finrank ℝ E +
+          C₃ * N * (volume (ball (0 : E) 1)).toReal) * r ^ Module.finrank ℝ E * w.toReal +
+        N * (∫⁻ u, T u).toReal * ((r + ρ + 1) ^ Module.finrank ℝ E -
+          max (r - ρ - 1) 0 ^ Module.finrank ℝ E))) := by
+  set d := Module.finrank ℝ E
+  set v := volume (ball (0 : E) 1)
+  have hv : v ≠ ∞ := measure_ball_lt_top.ne
+  have hr0 : 0 < r := one_pos.trans_le hr
+  -- the counting of the points
+  set P : ℝ := (r + ρ + 1) ^ d - max (r - ρ - 1) 0 ^ d
+  have hP : 0 ≤ P := sub_nonneg.2
+    (pow_le_pow_left₀ (le_max_right _ _) (max_le (by linarith) (by positivity)) _)
+  have hχ : ∑' i, (ball a r).indicator (fun _ ↦ (1 : ℝ≥0∞)) (y i) ≤
+      N * ENNReal.ofReal (2 ^ d * r ^ d) := by
+    refine (tsum_indicator_ball_le hy a hr0).trans ?_
+    rw [← mul_pow]
+    gcongr
+    linarith
+  have hχA : ∑' i, {x | r - ρ ≤ dist x a ∧ dist x a ≤ r + ρ}.indicator
+      (fun _ ↦ (1 : ℝ≥0∞)) (y i) ≤ N * ENNReal.ofReal P :=
+    tsum_indicator_shell_le hy hd a hr0.le hρ
+  have hfarint : ∫⁻ z in ball a r, ∑' i, {u : E | ρ < ‖u‖}.indicator T (z - y i) ≤
+      C₃ * N * w * (ENNReal.ofReal (r ^ d) * v) := by
+    refine (lintegral_mono hfar).trans_eq ?_
+    rw [setLIntegral_const, Measure.addHaar_ball_of_pos volume a hr0]
+  simp only [lintegral_const_mul' _ _ ENNReal.coe_ne_top, ENNReal.tsum_mul_left]
+  refine (mul_le_mul' le_rfl ((tsum_lintegral_crossing_le hT y a r ρ).trans
+    (add_le_add (add_le_add (mul_le_mul' hχ htail) hfarint)
+      (mul_le_mul' hχA le_rfl)))).trans_eq ?_
+  exact mul_counting_le_ofReal C₁ C₃ N hw hI hv (by positivity) (by positivity) hP
+
+/-- The error term of `exists_trace_sub_le` tends to zero. -/
+private theorem tendsto_trace_error {ω : ℝ → ℝ≥0∞} (hω : Tendsto ω atTop (𝓝 0)) (d : ℕ)
+    (C c m : ℝ) :
+    Tendsto (fun r : ℝ ↦ if d = 0 then 0 else C * (c * (ω (√r)).toReal +
+      m * (((r + √r + 1) ^ d - max (r - √r - 1) 0 ^ d) / r ^ d))) atTop (𝓝 0) := by
+  by_cases hd : d = 0
+  · simp only [ite_eq_left hd]
+    exact tendsto_const_nhds
+  simp only [ite_eq_right hd]
+  have h1 : Tendsto (fun r : ℝ ↦ (ω (√r)).toReal) atTop (𝓝 0) :=
+    (ENNReal.tendsto_toReal ENNReal.zero_ne_top).comp (hω.comp Real.tendsto_sqrt_atTop)
+  have h := ((h1.const_mul c).add ((tendsto_shell_div_pow d).const_mul m)).const_mul C
+  simpa only [mul_zero, add_zero] using h
+
 /-- For a localized reproducing kernel `K` and a localized matrix `B`, the sum over the points of a
 ball of the diagonal of the matrix `B K` and the integral over the ball of the diagonal of the
 kernel `∑ K(z, y_i) B_ij K(y_j, z)` differ by `o(r^d)`, uniformly in the centre of the ball. -/
@@ -378,7 +477,7 @@ theorem exists_trace_sub_le {Θ W : E → ℝ≥0∞} (hΘ : amalgamNorm Θ < �
   have hTm : Measurable T := measurable_sup1 Θ
   have hT : amalgamNorm T < ∞ := (hC₀ Θ).trans_lt (ENNReal.mul_lt_top ENNReal.coe_lt_top hΘ)
   have hT' : amalgamNorm T' < ∞ := (hC₀ W).trans_lt (ENNReal.mul_lt_top ENNReal.coe_lt_top hW)
-  set I := ∫⁻ u, T u with hIdef
+  set I := ∫⁻ u, T u
   have hI : I ≠ ∞ := ((lintegral_le_amalgamNorm T).trans_lt hT).ne
   obtain ⟨V, hV, hVsum⟩ := exists_tsum_mul_le.{u} hT' hT N
   obtain ⟨C₁, hC₁⟩ := exists_forall_le_of_amalgamNorm_lt_top hV
@@ -393,21 +492,11 @@ theorem exists_trace_sub_le {Θ W : E → ℝ≥0∞} (hΘ : amalgamNorm Θ < �
   have hωtop : ∀ ρ, ω ρ ≠ ∞ := fun ρ ↦ ((setLIntegral_le_lintegral _ _).trans_lt hU).ne
   set d := Module.finrank ℝ E
   set v := volume (ball (0 : E) 1)
-  have hv : v ≠ ∞ := measure_ball_lt_top.ne
-  set c : ℝ := N * 2 ^ d + C₃ * N * v.toReal with hcdef
+  set c : ℝ := N * 2 ^ d + C₃ * N * v.toReal
   set ε : ℝ → ℝ := fun r ↦ if d = 0 then 0 else
     C₁ * (c * (ω (√r)).toReal +
       N * I.toReal * (((r + √r + 1) ^ d - max (r - √r - 1) 0 ^ d) / r ^ d)) with hεdef
-  refine ⟨ε, ?_, ?_⟩
-  · by_cases hd : d = 0
-    · simp only [hεdef, ite_eq_left hd]
-      exact tendsto_const_nhds
-    simp only [hεdef, ite_eq_right hd]
-    have h1 : Tendsto (fun r : ℝ ↦ (ω (√r)).toReal) atTop (𝓝 0) :=
-      (ENNReal.tendsto_toReal ENNReal.zero_ne_top).comp (hω.comp Real.tendsto_sqrt_atTop)
-    have h := ((h1.const_mul c).add
-      ((tendsto_shell_div_pow d).const_mul (N * I.toReal))).const_mul (C₁ : ℝ)
-    simpa only [mul_zero, add_zero] using h
+  refine ⟨ε, tendsto_trace_error hω d C₁ c (N * I.toReal), ?_⟩
   intro K hKc hK hrep J y hy B hB a r hr
   have := hy.countable
   have hr0 : 0 < r := one_pos.trans_le hr
@@ -431,72 +520,20 @@ theorem exists_trace_sub_le {Θ W : E → ℝ≥0∞} (hΘ : amalgamNorm Θ < �
       eNorm_eq_zero] at htrace
     simp only [htrace, norm_zero, hεdef, ite_eq_left hd, zero_mul, le_refl]
   -- the tail
-  set R : Set E := {u | ρ < ‖u‖} with hRdef
-  have hRm : MeasurableSet R := measurableSet_lt measurable_const measurable_norm
-  have hRω : ∫⁻ u, R.indicator T u ≤ ω ρ := by
-    have h1 : ∫⁻ u, R.indicator T u = ∫⁻ u, R.indicator U u := by
-      rw [← lintegral_neg_eq_self (μ := volume) (R.indicator T)]
-      refine lintegral_congr fun u ↦ ?_
-      classical
-      simp only [indicator_apply, hRdef, mem_ofPred_eq, norm_neg, hUdef]
-    rw [h1, lintegral_indicator hRm]
-    refine (lintegral_mono (le_sup1 U)).trans (lintegral_mono_set fun u hu ↦ ?_)
-    exact (sub_lt_self ρ one_pos).trans hu
-  have hfar : ∀ z, ∑' i, R.indicator T (z - y i) ≤ C₃ * N * ω ρ := by
-    intro z
-    have h1 : ∀ i, R.indicator T (z - y i) = R.indicator U (y i - z) := fun i ↦ by
-      classical
-      simp only [indicator_apply, hRdef, mem_ofPred_eq, hUdef, neg_sub, norm_sub_rev z]
-    simp only [h1]
-    refine (hC₃ U N y hy R z).trans (mul_le_mul' le_rfl (lintegral_mono_set fun u hu ↦ ?_))
-    obtain ⟨x, hx, hux⟩ := mem_thickening_iff.1 hu
-    have h2 := norm_sub_norm_le x u
-    rw [← dist_eq_norm, dist_comm] at h2
-    have h3 : ρ < ‖x‖ := hx
-    change ρ - 1 < ‖u‖
-    linarith
-  -- the counting of the points
+  set R : Set E := {u | ρ < ‖u‖}
+  have hRω : ∫⁻ u, R.indicator T u ≤ ω ρ := lintegral_indicator_norm_gt_le T ρ
+  have hfar : ∀ z, ∑' i, R.indicator T (z - y i) ≤ C₃ * N * ω ρ := fun z ↦
+    tsum_indicator_norm_gt_le z ρ fun S ↦ hC₃ U N y hy S z
+  -- conclusion
   set P : ℝ := (r + ρ + 1) ^ d - max (r - ρ - 1) 0 ^ d with hPdef
   have hP : 0 ≤ P := sub_nonneg.2
     (pow_le_pow_left₀ (le_max_right _ _) (max_le (by linarith) (by positivity)) _)
-  have hχ : ∑' i, (ball a r).indicator (fun _ ↦ (1 : ℝ≥0∞)) (y i) ≤
-      N * ENNReal.ofReal (2 ^ d * r ^ d) := by
-    refine (tsum_indicator_ball_le hy a hr0).trans ?_
-    rw [← mul_pow]
-    gcongr
-    linarith
-  have hχA : ∑' i, {x | r - ρ ≤ dist x a ∧ dist x a ≤ r + ρ}.indicator
-      (fun _ ↦ (1 : ℝ≥0∞)) (y i) ≤ N * ENNReal.ofReal P :=
-    tsum_indicator_shell_le hy hd a hr0.le (zero_le_one.trans hρ)
-  have hvol : volume (ball a r) = ENNReal.ofReal (r ^ d) * v :=
-    Measure.addHaar_ball_of_pos volume a hr0
-  have hfarint : ∫⁻ z in ball a r, ∑' i, R.indicator T (z - y i) ≤
-      C₃ * N * ω ρ * (ENNReal.ofReal (r ^ d) * v) := by
-    refine (lintegral_mono hfar).trans_eq ?_
-    rw [setLIntegral_const, hvol]
-  -- conclusion
   set Q : ℝ := C₁ * (c * r ^ d * (ω ρ).toReal + N * I.toReal * P) with hQdef
   have hQ : 0 ≤ Q := by positivity
   have hfinal : ∑' i, ∫⁻ z, (C₁ : ℝ≥0∞) * {z | ¬(y i ∈ ball a r ↔ z ∈ ball a r)}.indicator
-      (fun z ↦ T (z - y i)) z ≤ ENNReal.ofReal Q := by
-    simp only [lintegral_const_mul' _ _ ENNReal.coe_ne_top, ENNReal.tsum_mul_left]
-    refine (mul_le_mul' le_rfl ((tsum_lintegral_crossing_le hTm y a r ρ).trans
-      (add_le_add (add_le_add (mul_le_mul' hχ hRω) hfarint)
-        (mul_le_mul' hχA le_rfl)))).trans_eq ?_
-    obtain ⟨w, hw0, hw⟩ : ∃ w : ℝ, 0 ≤ w ∧ ω ρ = ENNReal.ofReal w :=
-      ⟨_, ENNReal.toReal_nonneg, (ENNReal.ofReal_toReal (hωtop ρ)).symm⟩
-    obtain ⟨m, hm0, hm⟩ : ∃ m : ℝ, 0 ≤ m ∧ I = ENNReal.ofReal m :=
-      ⟨_, ENNReal.toReal_nonneg, (ENNReal.ofReal_toReal hI).symm⟩
-    obtain ⟨b, hb0, hb⟩ : ∃ b : ℝ, 0 ≤ b ∧ v = ENNReal.ofReal b :=
-      ⟨_, ENNReal.toReal_nonneg, (ENNReal.ofReal_toReal hv).symm⟩
-    rw [← hIdef, hQdef, hcdef, hw, hm, hb, ENNReal.toReal_ofReal hw0,
-      ENNReal.toReal_ofReal hm0, ENNReal.toReal_ofReal hb0, ← ENNReal.ofReal_natCast N,
-      ← ENNReal.ofReal_coe_nnreal (p := C₁), ← ENNReal.ofReal_coe_nnreal (p := C₃)]
-    repeat rw [← ENNReal.ofReal_mul (by positivity)]
-    repeat rw [← ENNReal.ofReal_add (by positivity) (by positivity)]
-    rw [← ENNReal.ofReal_mul (by positivity)]
-    congr 1
-    ring
+      (fun z ↦ T (z - y i)) z ≤ ENNReal.ofReal Q :=
+    tsum_lintegral_mul_crossing_le hTm hI C₁ C₃ hy hd a hr (zero_le_one.trans hρ) (hωtop ρ)
+      hRω hfar
   have hnorm := htrace.trans hfinal
   rw [← ofReal_norm, ENNReal.ofReal_le_ofReal_iff hQ] at hnorm
   refine hnorm.trans_eq ?_

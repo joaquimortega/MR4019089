@@ -5,7 +5,6 @@ Authors: Joaquim Ortega-Cerdà
 -/
 module
 
-public import StrictDensity.Abstract.Amalgam
 public import StrictDensity.Abstract.Sjostrand.Tools
 
 /-!
@@ -20,7 +19,7 @@ an envelope that depends only on the data; hence it is bounded below on `ℓ^q` 
   `StrictDensity.Abstract.Sjostrand.Tools`.
 * The envelope is first made even (`Θ t + Θ (-t)`), so that the bounds of the row sums of the
   commutator follow from the bounds of the column sums.
-* The Neumann series is that of the convolution operator `f ↦ ∫ v (l - k) f k dk`.
+* The Neumann series is that of the convolution operator `f ↦ v ⋆ₗ f` (`lconvolution`).
 -/
 
 open MeasureTheory Metric Set Complex Filter Topology
@@ -50,6 +49,7 @@ def commBound (Θ : E → ℝ≥0∞) (R : ℝ) (C : ℝ≥0∞) (t : E) : ℝ�
   C * ((closedBall (0 : E) (4 * R)).indicator (fun _ ↦ amalgamNorm (nearPart Θ R)) t +
     (closedBall (0 : E) (4 * R))ᶜ.indicator (fun t ↦ ballPart Θ R t + ballPart Θ R (-t)) t)
 
+/-- `ballPart Θ R` is measurable, for any `Θ`. -/
 theorem measurable_ballPart (Θ : E → ℝ≥0∞) (R : ℝ) : Measurable (ballPart Θ R) := by
   have hs : MeasurableSet {q : E × E | dist q.2 q.1 < 3 * R} :=
     (isOpen_lt (continuous_snd.dist continuous_fst) continuous_const).measurableSet
@@ -64,6 +64,7 @@ theorem measurable_ballPart (Θ : E → ℝ≥0∞) (R : ℝ) : Measurable (ball
   rw [heq]
   exact h
 
+/-- `commBound Θ R C` is measurable, for any `Θ`. -/
 theorem measurable_commBound (Θ : E → ℝ≥0∞) (R : ℝ) (C : ℝ≥0∞) :
     Measurable (commBound Θ R C) :=
   ((measurable_const.indicator measurableSet_closedBall).add
@@ -110,18 +111,11 @@ omit [NormedSpace ℝ E] [FiniteDimensional ℝ E] [(volume : Measure E).IsAddHa
 /-- The tails of the integral of the local supremum tend to zero. -/
 theorem tendsto_setLIntegral_sup1_tail {Θ : E → ℝ≥0∞} (hΘ : amalgamNorm Θ < ∞) :
     Tendsto (fun R : ℝ ↦ ∫⁻ u in (closedBall (0 : E) R)ᶜ, sup1 Θ u) atTop (𝓝 0) := by
-  have h := tendsto_lintegral_filter_of_dominated_convergence (μ := volume) (l := atTop)
-    (F := fun (R : ℝ) u ↦ (closedBall (0 : E) R)ᶜ.indicator (sup1 Θ) u) (f := fun _ ↦ 0) (sup1 Θ)
-    (Eventually.of_forall fun R ↦ (measurable_sup1 Θ).indicator measurableSet_closedBall.compl)
-    (Eventually.of_forall fun R ↦ ae_of_all _ fun u ↦ indicator_le_self _ _ u)
-    hΘ.ne
-    (ae_of_all _ fun u ↦ by
-      refine tendsto_const_nhds.congr' ?_
-      filter_upwards [eventually_ge_atTop ‖u‖] with R hR
-      rw [indicator_of_notMem]
-      rw [notMem_compl_iff, mem_closedBall_zero_iff]
-      exact hR)
-  simpa only [lintegral_indicator measurableSet_closedBall.compl, lintegral_zero] using h
+  have h : ∀ R : ℝ, (closedBall (0 : E) R)ᶜ = {u | R < ‖u‖} := fun R ↦ by
+    ext u
+    simp
+  simp only [h]
+  exact tendsto_setLIntegral_norm_gt (measurable_sup1 Θ) hΘ.ne
 
 /-- The integral of the bound of the blocks, divided by the integral of a window, is small. -/
 theorem lintegral_commBound_le (Θ : E → ℝ≥0∞) {R : ℝ} (hR : 0 < R) (C : ℝ≥0∞) :
@@ -265,7 +259,8 @@ theorem exists_commutator_schur :
     have hT : ∀ i j, T i j ≤ nearPart Θ R (x i - y j) := by
       intro i j
       refine (mul_le_of_le_one_right' (hind j)).trans (mul_le_mul' le_rfl ?_)
-      refine ENNReal.ofReal_le_ofReal (le_min (abs_hat_sub_le_one _ _ _) ?_)
+      refine ENNReal.ofReal_le_ofReal (le_min (abs_sub_le_of_nonneg_of_le (hat_nonneg _ _)
+        (hat_le_one _ _) (hat_nonneg _ _) (hat_le_one _ _)) ?_)
       refine (abs_hat_sub_le hR0 _ _).trans_eq ?_
       rw [sub_sub_sub_cancel_left]
     have heven : ∀ t, nearPart Θ R (-t) = nearPart Θ R t := fun t ↦ by
@@ -294,7 +289,8 @@ theorem exists_commutator_schur :
         rwa [mem_ball', dist_eq_norm] at hj
       rw [indicator_of_mem hmem']
       refine (mul_le_of_le_one_right' (hind j)).trans (mul_le_of_le_one_right' ?_)
-      exact ENNReal.ofReal_le_one.2 (abs_hat_sub_le_one _ _ _)
+      exact ENNReal.ofReal_le_one.2 (abs_sub_le_of_nonneg_of_le (hat_nonneg _ _) (hat_le_one _ _)
+        (hat_nonneg _ _) (hat_le_one _ _))
     have hthick : ∀ t : E, ∫⁻ u in thickening 1 (ball t (2 * R)), sup1 Θ u ≤ ballPart Θ R t := by
       refine fun t ↦ lintegral_mono_set fun u hu ↦ ?_
       obtain ⟨z, hz, huz⟩ := mem_thickening_iff.1 hu
@@ -333,6 +329,7 @@ theorem lintegral_hat_sub {R : ℝ} (hR : 0 < R) (y : E) :
     inv_inv, abs_of_pos (pow_pos hR _), smul_eq_mul]
 
 omit [FiniteDimensional ℝ E] in
+/-- The hat window of radius `1` has positive integral. -/
 theorem lintegral_hat_pos : 0 < ∫⁻ k : E, ENNReal.ofReal (hat 1 k) := by
   refine (lintegral_pos_iff_support (continuous_hat 1).measurable.ennreal_ofReal).2 ?_
   refine (measure_ball_pos volume (0 : E) one_pos).trans_le (measure_mono fun k hk ↦ ?_)
@@ -342,6 +339,7 @@ theorem lintegral_hat_pos : 0 < ∫⁻ k : E, ENNReal.ofReal (hat 1 k) := by
 
 omit [FiniteDimensional ℝ E] [MeasureSpace E] [BorelSpace E]
     [(volume : Measure E).IsAddHaarMeasure] in
+/-- The hat window is bounded by the indicator of its ball. -/
 theorem hat_le_indicator {R : ℝ} (hR : 0 < R) (k : E) :
     ENNReal.ofReal (hat R k) ≤ (ball (0 : E) R).indicator 1 k := by
   by_cases h : hat R k = 0
@@ -349,34 +347,19 @@ theorem hat_le_indicator {R : ℝ} (hR : 0 < R) (k : E) :
   rw [indicator_of_mem (mem_ball_zero_iff.2 (norm_lt_of_hat_ne_zero hR h))]
   exact ENNReal.ofReal_le_one.2 (hat_le_one _ _)
 
+/-- The hat windows are envelopes. -/
 theorem amalgamNorm_hat_lt_top {R : ℝ} (hR : 0 < R) :
-    amalgamNorm (fun k : E ↦ ENNReal.ofReal (hat R k)) < ∞ := by
-  have h : ∀ x : E, sup1 (fun k : E ↦ ENNReal.ofReal (hat R k)) x ≤
-      (ball (0 : E) (R + 1)).indicator 1 x := by
-    refine fun x ↦ iSup₂_le fun k hk ↦ (hat_le_indicator hR k).trans ?_
-    by_cases hk' : k ∈ ball (0 : E) R
-    swap
-    · simp [hk']
-    have : x ∈ ball (0 : E) (R + 1) := by
-      rw [mem_ball] at hk hk' ⊢
-      linarith [dist_triangle x k 0, dist_comm x k]
-    simp [hk', this]
-  refine (lintegral_mono h).trans_lt ?_
-  rw [lintegral_indicator_one measurableSet_ball]
-  exact measure_ball_lt_top
+    amalgamNorm (fun k : E ↦ ENNReal.ofReal (hat R k)) < ∞ :=
+  (amalgamNorm_mono (hat_le_indicator hR)).trans_lt (amalgamNorm_indicator_one_ball_lt_top R)
 
 /-- The amalgam norm of a convolution with an integrable function. -/
-theorem amalgamNorm_econv_le {w h : E → ℝ≥0∞} (hw : Measurable w) :
-    amalgamNorm (econv w h) ≤ (∫⁻ x, w x) * amalgamNorm h := by
-  rw [amalgamNorm_eq, amalgamNorm_eq, ← lintegral_econv hw (measurable_sup1 h)]
+theorem amalgamNorm_lconvolution_le {w h : E → ℝ≥0∞} (hw : Measurable w) :
+    amalgamNorm (w ⋆ₗ h) ≤ (∫⁻ x, w x) * amalgamNorm h := by
+  rw [amalgamNorm_eq, amalgamNorm_eq, ← lintegral_lconvolution_volume hw (measurable_sup1 h)]
   refine lintegral_mono fun t ↦ iSup₂_le fun t' ht' ↦ ?_
-  have hflip : ∀ (f : E → ℝ≥0∞) (s : E), econv w f s = ∫⁻ k, w k * f (s - k) := fun f s ↦ by
-    unfold econv
-    rw [← lintegral_sub_left_eq_self (fun k ↦ w k * f (s - k)) s]
-    simp only [sub_sub_cancel]
-  rw [hflip, hflip]
+  rw [lconvolution_def, lconvolution_def]
   refine lintegral_mono fun k ↦ mul_le_mul' le_rfl (le_sup1_of_mem_ball h ?_)
-  rwa [mem_ball, dist_sub_right]
+  rwa [mem_ball, dist_add_left]
 
 /-! ## The inequality between the window norms -/
 
@@ -385,38 +368,26 @@ def windowNorm {ι : Type*} (p : ℝ≥0∞) (R : ℝ) (z : ι → E) (r : ι �
   lpE p fun i ↦ ENNReal.ofReal (hat R (l - z i)) * r i
 
 omit [FiniteDimensional ℝ E] [(volume : Measure E).IsAddHaarMeasure] in
+/-- The window norms are measurable functions of the centre. -/
 theorem measurable_windowNorm {ι : Type*} [Countable ι] (p : ℝ≥0∞) (R : ℝ) (z : ι → E)
     (r : ι → ℝ≥0∞) : Measurable (windowNorm p R z r) :=
   measurable_lpE p fun _ ↦ ((continuous_hat R).comp
     (continuous_id.sub continuous_const)).measurable.ennreal_ofReal.mul_const _
 
-/-- **The commutator estimate.** The window norms of a bounded sequence `c` satisfy a convolution
-inequality. -/
-theorem windowNorm_le {Θ : E → ℝ≥0∞} (hΘ : amalgamNorm Θ < ∞) {R : ℝ} (hR : 0 < R)
-    {N : ℕ} {I J : Type*} {x : I → E} {y : J → E} (hx : IsRelSep N x) (hy : IsRelSep N y)
-    {A : I → J → ℂ} (hA : ∀ i j, ‖A i j‖ₑ ≤ Θ (x i - y j)) {p : ℝ≥0∞} (hp : 1 ≤ p) {K : ℝ≥0}
+/-- The window norm of `c` is bounded by the window norm of `A c` and the norm of the
+commutator. -/
+private theorem windowNorm_le_add_commutator {Θ : E → ℝ≥0∞} (hΘ : amalgamNorm Θ < ∞) {R : ℝ}
+    (hR : 0 < R) {N : ℕ} {I J : Type*} {x : I → E} {y : J → E} (hx : IsRelSep N x)
+    (hy : IsRelSep N y) {A : I → J → ℂ} (hA : ∀ i j, ‖A i j‖ₑ ≤ Θ (x i - y j)) {p : ℝ≥0∞}
+    (hp : 1 ≤ p) {K : ℝ≥0}
     (hK : ∀ c : J → ℂ, (Function.support c).Finite →
       lpNorm p c ≤ K * lpNorm p fun i ↦ ∑' j, A i j * c j)
-    {c : J → ℂ} {M : ℝ≥0} (hc : ∀ j, ‖c j‖ₑ ≤ M) {V : E → ℝ≥0∞}
-    (hschur : ∀ l k : E,
-      let T : I → J → ℝ≥0∞ := fun i j ↦ Θ (x i - y j) *
-        ENNReal.ofReal |hat R (l - y j) - hat R (l - x i)| * (ball k R).indicator 1 (y j)
-      (∀ i, ∑' j, T i j ≤ V (l - k)) ∧ ∀ j, ∑' i, T i j ≤ V (l - k))
-    (l : E) :
+    {c : J → ℂ} {M : ℝ≥0} (hc : ∀ j, ‖c j‖ₑ ≤ M) (l : E) :
     windowNorm p R y (fun j ↦ ‖c j‖ₑ) l ≤
       K * windowNorm p R x (fun i ↦ ‖∑' j, A i j * c j‖ₑ) l +
-        econv (fun t ↦ K * (ENNReal.ofReal (R ^ Module.finrank ℝ E) *
-          ∫⁻ k : E, ENNReal.ofReal (hat 1 k))⁻¹ * V t)
-          (windowNorm p R y fun j ↦ ‖c j‖ₑ) l := by
+        K * lpE p (fun i ↦ ∑' j, Θ (x i - y j) *
+          ENNReal.ofReal |hat R (l - y j) - hat R (l - x i)| * ‖c j‖ₑ) := by
   have := hx.countable
-  have := hy.countable
-  set κ := ENNReal.ofReal (R ^ Module.finrank ℝ E) * ∫⁻ k : E, ENNReal.ofReal (hat 1 k) with hκ
-  have hκ0 : κ ≠ 0 := mul_ne_zero (ENNReal.ofReal_pos.2 (pow_pos hR _)).ne'
-    lintegral_hat_pos.ne'
-  have hκtop : κ ≠ ∞ := by
-    refine ENNReal.mul_ne_top ENNReal.ofReal_ne_top (ne_top_of_le_ne_top ?_
-      (lintegral_le_amalgamNorm _))
-    exact (amalgamNorm_hat_lt_top one_pos).ne
   -- the rows of the matrix are absolutely summable against `c`
   have hsum : ∀ i, Summable fun j ↦ A i j * c j := by
     intro i
@@ -472,17 +443,38 @@ theorem windowNorm_le {Θ : E → ℝ≥0∞} (hΘ : amalgamNorm Θ < ∞) {R : 
     refine (eNorm_add_le _ _).trans (add_le_add (le_of_eq ?_) ?_)
     · rw [eNorm_mul, henorm _ (hat_nonneg _ _)]
     · exact eNorm_tsum_le_tsum_eNorm.trans (tsum_le_tsum h4)
-  have hmain : windowNorm p R y (fun j ↦ ‖c j‖ₑ) l ≤
-      K * windowNorm p R x (fun i ↦ ‖∑' j, A i j * c j‖ₑ) l + K * lpE p comm := by
-    have h1 : windowNorm p R y (fun j ↦ ‖c j‖ₑ) l = lpNorm p c' := by
-      rw [lpNorm_eq_lpE, windowNorm]
-      congr 1
-      funext j
-      rw [hc', eNorm_mul, henorm _ (hat_nonneg _ _)]
-    rw [h1, ← mul_add]
-    refine (hK c' hfin).trans (mul_le_mul' le_rfl ?_)
-    rw [lpNorm_eq_lpE]
-    exact (lpE_mono hsplit).trans (lpE_add_le hp _ _)
+  have h1 : windowNorm p R y (fun j ↦ ‖c j‖ₑ) l = lpNorm p c' := by
+    rw [lpNorm_eq_lpE, windowNorm]
+    congr 1
+    funext j
+    rw [hc', eNorm_mul, henorm _ (hat_nonneg _ _)]
+  rw [h1, ← mul_add]
+  refine (hK c' hfin).trans (mul_le_mul' le_rfl ?_)
+  rw [lpNorm_eq_lpE]
+  exact (lpE_mono hsplit).trans (lpE_add_le hp _ _)
+
+/-- The commutator is an average of its blocks, so the Schur bounds of the blocks bound its norm
+by a convolution. -/
+private theorem lpE_commutator_le {Θ : E → ℝ≥0∞} {R : ℝ} (hR : 0 < R) {I J : Type*} [Countable I]
+    [Countable J] {x : I → E} {y : J → E} {p : ℝ≥0∞} (hp : 1 ≤ p) {c : J → ℂ} {V : E → ℝ≥0∞}
+    (l : E)
+    (hschur : ∀ k : E,
+      let T : I → J → ℝ≥0∞ := fun i j ↦ Θ (x i - y j) *
+        ENNReal.ofReal |hat R (l - y j) - hat R (l - x i)| * (ball k R).indicator 1 (y j)
+      (∀ i, ∑' j, T i j ≤ V (l - k)) ∧ ∀ j, ∑' i, T i j ≤ V (l - k)) :
+    lpE p (fun i ↦ ∑' j, Θ (x i - y j) *
+        ENNReal.ofReal |hat R (l - y j) - hat R (l - x i)| * ‖c j‖ₑ) ≤
+      (ENNReal.ofReal (R ^ Module.finrank ℝ E) * ∫⁻ k : E, ENNReal.ofReal (hat 1 k))⁻¹ *
+        ∫⁻ k, V (l - k) * windowNorm p R y (fun j ↦ ‖c j‖ₑ) k := by
+  set κ := ENNReal.ofReal (R ^ Module.finrank ℝ E) * ∫⁻ k : E, ENNReal.ofReal (hat 1 k) with hκ
+  have hκ0 : κ ≠ 0 := mul_ne_zero (ENNReal.ofReal_pos.2 (pow_pos hR _)).ne'
+    lintegral_hat_pos.ne'
+  have hκtop : κ ≠ ∞ := by
+    refine ENNReal.mul_ne_top ENNReal.ofReal_ne_top (ne_top_of_le_ne_top ?_
+      (lintegral_le_amalgamNorm _))
+    exact (amalgamNorm_hat_lt_top one_pos).ne
+  set comm : I → ℝ≥0∞ := fun i ↦ ∑' j, Θ (x i - y j) *
+    ENNReal.ofReal |hat R (l - y j) - hat R (l - x i)| * ‖c j‖ₑ
   -- the commutator as an average of its blocks
   set T : E → I → J → ℝ≥0∞ := fun k i j ↦ Θ (x i - y j) *
     ENNReal.ofReal |hat R (l - y j) - hat R (l - x i)| * (ball k R).indicator 1 (y j) with hT
@@ -522,30 +514,54 @@ theorem windowNorm_le {Θ : E → ℝ≥0∞} (hΘ : amalgamNorm Θ < ∞) {R : 
     simp only [hTg]
     rw [lintegral_const_mul _ (hgm j), hgint, mul_left_comm, ← mul_assoc κ⁻¹,
       ENNReal.inv_mul_cancel hκ0 hκtop, one_mul]
-  have hcommle : lpE p comm ≤ κ⁻¹ * ∫⁻ k, V (l - k) * windowNorm p R y (fun j ↦ ‖c j‖ₑ) k := by
-    have h1 : lpE p comm ≤ lpE p fun i ↦ ∫⁻ k, κ⁻¹ * ∑' j, T k i j * g k j :=
-      lpE_mono fun i ↦ by rw [hcommeq, lintegral_const_mul _ (hFm i)]
-    refine h1.trans ((lpE_lintegral_le volume hp fun i ↦ (hFm i).const_mul _).trans ?_)
-    rw [← lintegral_const_mul' _ _ (ENNReal.inv_ne_top.2 hκ0)]
-    refine lintegral_mono fun k ↦ ?_
-    have h2 : lpE p (fun i ↦ κ⁻¹ * ∑' j, T k i j * g k j) =
-        lpE p (fun i ↦ ∑' j, κ⁻¹ * T k i j * g k j) := by
-      simp only [← ENNReal.tsum_mul_left, mul_assoc]
-    rw [h2, ← mul_assoc]
-    refine lpE_tsum_mul_le (fun i ↦ ?_) (fun j ↦ ?_) hp (g k)
-    · rw [ENNReal.tsum_mul_left]
-      exact mul_le_mul' le_rfl ((hschur l k).1 i)
-    · rw [ENNReal.tsum_mul_left]
-      exact mul_le_mul' le_rfl ((hschur l k).2 j)
-  refine hmain.trans (add_le_add le_rfl ((mul_le_mul' le_rfl hcommle).trans_eq ?_))
-  unfold econv
-  rw [← mul_assoc, ← lintegral_const_mul' _ _
+  have h1 : lpE p comm ≤ lpE p fun i ↦ ∫⁻ k, κ⁻¹ * ∑' j, T k i j * g k j :=
+    lpE_mono fun i ↦ by rw [hcommeq, lintegral_const_mul _ (hFm i)]
+  refine h1.trans ((lpE_lintegral_le volume hp fun i ↦ (hFm i).const_mul _).trans ?_)
+  rw [← lintegral_const_mul' _ _ (ENNReal.inv_ne_top.2 hκ0)]
+  refine lintegral_mono fun k ↦ ?_
+  have h2 : lpE p (fun i ↦ κ⁻¹ * ∑' j, T k i j * g k j) =
+      lpE p (fun i ↦ ∑' j, κ⁻¹ * T k i j * g k j) := by
+    simp only [← ENNReal.tsum_mul_left, mul_assoc]
+  rw [h2, ← mul_assoc]
+  refine lpE_tsum_mul_le (fun i ↦ ?_) (fun j ↦ ?_) hp (g k)
+  · rw [ENNReal.tsum_mul_left]
+    exact mul_le_mul' le_rfl ((hschur k).1 i)
+  · rw [ENNReal.tsum_mul_left]
+    exact mul_le_mul' le_rfl ((hschur k).2 j)
+
+/-- **The commutator estimate.** The window norms of a bounded sequence `c` satisfy a convolution
+inequality. -/
+theorem windowNorm_le {Θ : E → ℝ≥0∞} (hΘ : amalgamNorm Θ < ∞) {R : ℝ} (hR : 0 < R)
+    {N : ℕ} {I J : Type*} {x : I → E} {y : J → E} (hx : IsRelSep N x) (hy : IsRelSep N y)
+    {A : I → J → ℂ} (hA : ∀ i j, ‖A i j‖ₑ ≤ Θ (x i - y j)) {p : ℝ≥0∞} (hp : 1 ≤ p) {K : ℝ≥0}
+    (hK : ∀ c : J → ℂ, (Function.support c).Finite →
+      lpNorm p c ≤ K * lpNorm p fun i ↦ ∑' j, A i j * c j)
+    {c : J → ℂ} {M : ℝ≥0} (hc : ∀ j, ‖c j‖ₑ ≤ M) {V : E → ℝ≥0∞}
+    (hschur : ∀ l k : E,
+      let T : I → J → ℝ≥0∞ := fun i j ↦ Θ (x i - y j) *
+        ENNReal.ofReal |hat R (l - y j) - hat R (l - x i)| * (ball k R).indicator 1 (y j)
+      (∀ i, ∑' j, T i j ≤ V (l - k)) ∧ ∀ j, ∑' i, T i j ≤ V (l - k))
+    (l : E) :
+    windowNorm p R y (fun j ↦ ‖c j‖ₑ) l ≤
+      K * windowNorm p R x (fun i ↦ ‖∑' j, A i j * c j‖ₑ) l +
+        ((fun t ↦ K * (ENNReal.ofReal (R ^ Module.finrank ℝ E) *
+          ∫⁻ k : E, ENNReal.ofReal (hat 1 k))⁻¹ * V t) ⋆ₗ
+          windowNorm p R y fun j ↦ ‖c j‖ₑ) l := by
+  have := hx.countable
+  have := hy.countable
+  have hκ0 : ENNReal.ofReal (R ^ Module.finrank ℝ E) *
+      ∫⁻ k : E, ENNReal.ofReal (hat 1 k) ≠ 0 :=
+    mul_ne_zero (ENNReal.ofReal_pos.2 (pow_pos hR _)).ne' lintegral_hat_pos.ne'
+  refine (windowNorm_le_add_commutator hΘ hR hx hy hA hp hK hc l).trans (add_le_add le_rfl
+    ((mul_le_mul' le_rfl (lpE_commutator_le hR hp l (hschur l))).trans_eq ?_))
+  rw [lconvolution_eq_lintegral_sub, ← mul_assoc, ← lintegral_const_mul' _ _
     (ENNReal.mul_ne_top ENNReal.coe_ne_top (ENNReal.inv_ne_top.2 hκ0))]
   simp only [mul_assoc]
 
 /-- The radius of the windows can be chosen so large that the convolution operator of the
 commutator estimate has norm at most `1 / 2`. -/
-theorem exists_radius {Θ : E → ℝ≥0∞} (hΘ : amalgamNorm Θ < ∞) {C : ℝ≥0∞} (hC : C ≠ ∞)
+theorem exists_radius_lintegral_commBound_le {Θ : E → ℝ≥0∞} (hΘ : amalgamNorm Θ < ∞)
+    {C : ℝ≥0∞} (hC : C ≠ ∞)
     (K : ℝ≥0) :
     ∃ R : ℝ, 1 ≤ R ∧ ∫⁻ t, K * (ENNReal.ofReal (R ^ Module.finrank ℝ E) *
       ∫⁻ k : E, ENNReal.ofReal (hat 1 k))⁻¹ * commBound Θ R C t ≤ 2⁻¹ := by
@@ -604,7 +620,7 @@ theorem exists_envelope_of_boundedBelow {Θ : E → ℝ≥0∞} (hΘ : amalgamNo
   have heven : ∀ t, Θs (-t) = Θs t := fun t ↦ by simp only [hΘs, neg_neg, add_comm]
   -- the constants, the radius and the envelope
   obtain ⟨C, hC⟩ := exists_commutator_schur.{u, v} E
-  obtain ⟨R, hR1, hR⟩ := exists_radius hs (C := C * N)
+  obtain ⟨R, hR1, hR⟩ := exists_radius_lintegral_commBound_le hs (C := C * N)
     (ENNReal.mul_ne_top ENNReal.coe_ne_top (ENNReal.natCast_ne_top N)) K
   have hR0 : 0 < R := zero_lt_one.trans_le hR1
   set V := commBound Θs R (C * N)
@@ -612,12 +628,12 @@ theorem exists_envelope_of_boundedBelow {Θ : E → ℝ≥0∞} (hΘ : amalgamNo
   obtain ⟨w, hwm, hw1, hw⟩ := exists_econv_neumann (hVm.const_mul _) hR
   set h : E → ℝ≥0∞ := fun k ↦ ENNReal.ofReal (hat R k)
   have hhm : Measurable h := (continuous_hat R).measurable.ennreal_ofReal
-  set G : E → ℝ≥0∞ := fun t ↦ h t + econv w h t with hG
+  set G : E → ℝ≥0∞ := fun t ↦ h t + (w ⋆ₗ h) t with hG
   refine ⟨fun t ↦ K * G (-t), ?_, fun {I J} x y hx hy A hA p hp hK c hc j ↦ ?_⟩
   · rw [amalgamNorm_const_mul, amalgamNorm_comp_neg]
     refine ENNReal.mul_lt_top ENNReal.coe_lt_top ((amalgamNorm_add_le _ _).trans_lt ?_)
     have hht : amalgamNorm h < ∞ := amalgamNorm_hat_lt_top hR0
-    refine ENNReal.add_lt_top.2 ⟨hht, (amalgamNorm_econv_le hwm).trans_lt ?_⟩
+    refine ENNReal.add_lt_top.2 ⟨hht, (amalgamNorm_lconvolution_le hwm).trans_lt ?_⟩
     exact ENNReal.mul_lt_top (hw1.trans_lt ENNReal.one_lt_top) hht
   have := hx.countable
   have := hy.countable
@@ -646,9 +662,9 @@ theorem exists_envelope_of_boundedBelow {Θ : E → ℝ≥0∞} (hΘ : amalgamNo
     refine (tsum_le_tsum h1).trans ?_
     rw [← tsum_subtype, ENNReal.tsum_set_const, ENNReal.coe_mul, ENNReal.coe_natCast]
     exact mul_le_mul' (by exact_mod_cast hN' hy l) le_rfl
-  have hineq : ∀ l, a l ≤ K * b l + econv (fun t ↦ K *
-      (ENNReal.ofReal (R ^ Module.finrank ℝ E) * ∫⁻ k : E, ENNReal.ofReal (hat 1 k))⁻¹ * V t)
-      a l := fun l ↦
+  have hineq : ∀ l, a l ≤ K * b l + ((fun t ↦ K *
+      (ENNReal.ofReal (R ^ Module.finrank ℝ E) * ∫⁻ k : E, ENNReal.ofReal (hat 1 k))⁻¹ * V t) ⋆ₗ
+      a) l := fun l ↦
     windowNorm_le hs hR0 hx hy (fun i j ↦ (hA i j).trans le_self_add) hp hK hcM
       (hC Θs heven R hR1 N x y hx hy) l
   have hsol := hw a (fun l ↦ K * b l) ham (hbm.const_mul _) hbdd hineq
@@ -657,29 +673,31 @@ theorem exists_envelope_of_boundedBelow {Θ : E → ℝ≥0∞} (hΘ : amalgamNo
     refine le_of_eq_of_le ?_ (le_lpE hp _ j)
     simp
   have hb_le : ∀ l, b l ≤ ∑' i, h (l - x i) * r i := fun l ↦ lpE_le_tsum hp _
-  have hconv : econv w (fun l ↦ K * b l) (y j) ≤
-      K * ∑' i, econv w h (y j - x i) * r i := by
+  have hconv : (w ⋆ₗ fun l ↦ K * b l) (y j) ≤
+      K * ∑' i, (w ⋆ₗ h) (y j - x i) * r i := by
     have hmi : ∀ i, Measurable fun k ↦ w (y j - k) * (h (k - x i) * r i) := fun i ↦
       (hwm.comp (measurable_id.const_sub _)).mul
         ((hhm.comp (measurable_sub_const _)).mul_const _)
-    have h1 : ∀ i, ∫⁻ k, w (y j - k) * (h (k - x i) * r i) = econv w h (y j - x i) * r i := by
+    have h1 : ∀ i, ∫⁻ k, w (y j - k) * (h (k - x i) * r i) = (w ⋆ₗ h) (y j - x i) * r i := by
       intro i
       simp only [← mul_assoc]
       rw [lintegral_mul_const _ (show Measurable fun k ↦ w (y j - k) * h (k - x i) from
         (hwm.comp (measurable_id.const_sub _)).mul (hhm.comp (measurable_sub_const _))),
         ← lintegral_add_right_eq_self (fun k ↦ w (y j - k) * h (k - x i)) (x i)]
-      simp only [add_sub_cancel_right, ← sub_sub, sub_right_comm (y j) _ (x i), econv]
-    calc econv w (fun l ↦ K * b l) (y j)
+      simp only [add_sub_cancel_right, ← sub_sub, sub_right_comm (y j) _ (x i),
+        lconvolution_eq_lintegral_sub]
+    rw [lconvolution_eq_lintegral_sub]
+    calc ∫⁻ k, w (y j - k) * (K * b k)
         ≤ ∫⁻ k, K * ∑' i, w (y j - k) * (h (k - x i) * r i) := by
           refine lintegral_mono fun k ↦ ?_
           rw [mul_left_comm, ENNReal.tsum_mul_left]
           exact mul_le_mul' le_rfl (mul_le_mul' le_rfl (hb_le k))
-      _ = K * ∑' i, econv w h (y j - x i) * r i := by
+      _ = K * ∑' i, (w ⋆ₗ h) (y j - x i) * r i := by
           rw [lintegral_const_mul' _ _ ENNReal.coe_ne_top,
             lintegral_tsum fun i ↦ (hmi i).aemeasurable]
           simp only [h1]
-  calc ‖c j‖ₑ ≤ K * b (y j) + econv w (fun l ↦ K * b l) (y j) := hcj.trans (hsol _)
-    _ ≤ K * (∑' i, h (y j - x i) * r i) + K * ∑' i, econv w h (y j - x i) * r i :=
+  calc ‖c j‖ₑ ≤ K * b (y j) + (w ⋆ₗ fun l ↦ K * b l) (y j) := hcj.trans (hsol _)
+    _ ≤ K * (∑' i, h (y j - x i) * r i) + K * ∑' i, (w ⋆ₗ h) (y j - x i) * r i :=
         add_le_add (mul_le_mul' le_rfl (hb_le _)) hconv
     _ = ∑' i, K * G (-(x i - y j)) * r i := by
         rw [← mul_add, ← _root_.tsum_add, ← ENNReal.tsum_mul_left]

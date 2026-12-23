@@ -28,6 +28,7 @@ section Lp
 
 variable {ι : Type*} {p : ℝ≥0∞} {g g' : ι → ℝ≥0∞}
 
+/-- The norm `lpE` is monotone. -/
 theorem lpE_mono (h : ∀ i, g i ≤ g' i) : lpE p g ≤ lpE p g' := by
   unfold lpE
   split_ifs
@@ -35,6 +36,7 @@ theorem lpE_mono (h : ∀ i, g i ≤ g' i) : lpE p g ≤ lpE p g' := by
   · exact ENNReal.rpow_le_rpow (tsum_le_tsum fun i ↦
       ENNReal.rpow_le_rpow (h i) ENNReal.toReal_nonneg) (by positivity)
 
+/-- The triangle inequality for `lpE`. -/
 theorem lpE_add_le [Countable ι] (hp : 1 ≤ p) (g g' : ι → ℝ≥0∞) :
     lpE p (fun i ↦ g i + g' i) ≤ lpE p g + lpE p g' := by
   let : MeasurableSpace ι := ⊤
@@ -81,6 +83,7 @@ theorem lpE_lintegral_le [Countable ι] {β : Type*} [MeasurableSpace β] (ν : 
       (f := fun i k ↦ F k i) hm.aemeasurable hq
     simpa only [lintegral_count] using this
 
+/-- The norm `lpE` of a family of measurable functions is measurable. -/
 theorem measurable_lpE [Countable ι] {β : Type*} [MeasurableSpace β] (p : ℝ≥0∞)
     {F : β → ι → ℝ≥0∞} (hF : ∀ i, Measurable fun k ↦ F k i) :
     Measurable fun k ↦ lpE p (F k) := by
@@ -98,32 +101,31 @@ variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
 /-- The window `t ↦ (1 - ‖t‖/R)₊`. -/
 def hat (R : ℝ) (t : E) : ℝ := max 0 (1 - ‖R⁻¹ • t‖)
 
+/-- The hat window is nonnegative. -/
 theorem hat_nonneg (R : ℝ) (t : E) : 0 ≤ hat R t := le_max_left _ _
 
+/-- The hat window is at most `1`. -/
 theorem hat_le_one (R : ℝ) (t : E) : hat R t ≤ 1 :=
   max_le zero_le_one (sub_le_self _ (norm_nonneg _))
 
+/-- The hat window is `1` at the origin. -/
 @[simp]
 theorem hat_zero (R : ℝ) : hat R (0 : E) = 1 := by simp [hat]
 
-theorem hat_neg (R : ℝ) (t : E) : hat R (-t) = hat R t := by
-  simp [hat, smul_neg]
-
+/-- The hat window is continuous. -/
 theorem continuous_hat (R : ℝ) : Continuous (hat R : E → ℝ) :=
   continuous_const.max (continuous_const.sub (continuous_id.const_smul R⁻¹).norm)
 
-theorem norm_inv_smul {R : ℝ} (hR : 0 < R) (t : E) : ‖R⁻¹ • t‖ = ‖t‖ / R := by
+private theorem norm_inv_smul {R : ℝ} (hR : 0 < R) (t : E) : ‖R⁻¹ • t‖ = ‖t‖ / R := by
   rw [norm_smul, norm_inv, Real.norm_of_nonneg hR.le, div_eq_inv_mul]
 
+/-- The hat window of radius `R` is supported in the ball of radius `R`. -/
 theorem norm_lt_of_hat_ne_zero {R : ℝ} (hR : 0 < R) {t : E} (h : hat R t ≠ 0) : ‖t‖ < R := by
   by_contra h'
   refine h (max_eq_left (sub_nonpos.2 ?_))
   rwa [norm_inv_smul hR, one_le_div₀ hR, ← not_lt]
 
-theorem abs_hat_sub_le_one (R : ℝ) (s t : E) : |hat R s - hat R t| ≤ 1 :=
-  abs_sub_le_iff.2 ⟨by linarith [hat_le_one R s, hat_nonneg R t],
-    by linarith [hat_le_one R t, hat_nonneg R s]⟩
-
+/-- The hat window of radius `R` is `1 / R`-Lipschitz. -/
 theorem abs_hat_sub_le {R : ℝ} (hR : 0 < R) (s t : E) : |hat R s - hat R t| ≤ ‖s - t‖ / R := by
   unfold hat
   rw [max_comm 0, max_comm 0]
@@ -136,19 +138,18 @@ theorem abs_hat_sub_le {R : ℝ} (hR : 0 < R) (s t : E) : |hat R s - hat R t| �
 variable [FiniteDimensional ℝ E] [MeasureSpace E] [BorelSpace E]
   [(volume : Measure E).IsAddHaarMeasure]
 
-/-- The convolution of `[0, ∞]`-valued functions. -/
-def econv (f g : E → ℝ≥0∞) (l : E) : ℝ≥0∞ := ∫⁻ k, f (l - k) * g k
+/-- The convolution of `[0, ∞]`-valued functions, with the translation on the first factor. -/
+theorem lconvolution_eq_lintegral_sub (f g : E → ℝ≥0∞) (l : E) :
+    (f ⋆ₗ g) l = ∫⁻ k, f (l - k) * g k := by
+  rw [lconvolution_comm, lconvolution_def]
+  exact lintegral_congr fun k ↦ by rw [neg_add_eq_sub, mul_comm]
 
-theorem measurable_econv {f g : E → ℝ≥0∞} (hf : Measurable f) (hg : Measurable g) :
-    Measurable (econv f g) :=
-  Measurable.lintegral_prod_right' (f := fun q : E × E ↦ f (q.1 - q.2) * g q.2)
-    ((hf.comp (measurable_fst.sub measurable_snd)).mul (hg.comp measurable_snd))
-
-theorem lintegral_econv {f g : E → ℝ≥0∞} (hf : Measurable f) (hg : Measurable g) :
-    ∫⁻ l, econv f g l = (∫⁻ l, f l) * ∫⁻ l, g l := by
+/-- The integral of a convolution is the product of the integrals. -/
+theorem lintegral_lconvolution_volume {f g : E → ℝ≥0∞} (hf : Measurable f) (hg : Measurable g) :
+    ∫⁻ l, (f ⋆ₗ g) l = (∫⁻ l, f l) * ∫⁻ l, g l := by
   have hm : Measurable fun q : E × E ↦ f (q.1 - q.2) * g q.2 :=
     (hf.comp (measurable_fst.sub measurable_snd)).mul (hg.comp measurable_snd)
-  unfold econv
+  simp only [lconvolution_eq_lintegral_sub]
   rw [lintegral_lintegral_swap hm.aemeasurable]
   have h1 : ∀ k, ∫⁻ l, f (l - k) * g k = (∫⁻ l, f l) * g k := fun k ↦ by
     rw [lintegral_mul_const _ (show Measurable fun l ↦ f (l - k) from
@@ -156,46 +157,27 @@ theorem lintegral_econv {f g : E → ℝ≥0∞} (hf : Measurable f) (hg : Measu
   simp only [h1]
   rw [lintegral_const_mul _ hg]
 
-theorem econv_assoc {f g h : E → ℝ≥0∞} (hf : Measurable f) (hg : Measurable g)
-    (hh : Measurable h) : econv f (econv g h) = econv (econv f g) h := by
-  funext l
-  have hm : Measurable fun q : E × E ↦ f (l - q.1) * (g (q.1 - q.2) * h q.2) :=
-    (hf.comp (measurable_fst.const_sub l)).mul
-      ((hg.comp (measurable_fst.sub measurable_snd)).mul (hh.comp measurable_snd))
-  unfold econv
-  have h1 : ∀ k, f (l - k) * ∫⁻ m, g (k - m) * h m = ∫⁻ m, f (l - k) * (g (k - m) * h m) :=
-    fun k ↦ (lintegral_const_mul _ (show Measurable fun m ↦ g (k - m) * h m from
-      (hg.comp (measurable_id.const_sub k)).mul hh)).symm
-  simp only [h1]
-  rw [lintegral_lintegral_swap hm.aemeasurable]
-  refine lintegral_congr fun m ↦ ?_
-  rw [← lintegral_sub_right_eq_self (fun k ↦ f (l - m - k) * g k) m]
-  simp only [sub_sub_sub_cancel_right]
-  rw [← lintegral_mul_const _ (show Measurable fun k ↦ f (l - k) * g (k - m) from
-      (hf.comp (measurable_id.const_sub l)).mul (hg.comp (measurable_sub_const m)))]
-  simp only [mul_assoc]
-
 /-- **Neumann series.** If `∫ v ≤ 1/2`, then a bounded solution of `a ≤ b + v ⋆ a` satisfies
 `a ≤ b + w ⋆ b`, where `∫ w ≤ 1` and `w` depends only on `v`. -/
 theorem exists_econv_neumann {v : E → ℝ≥0∞} (hv : Measurable v) (hv2 : ∫⁻ x, v x ≤ 2⁻¹) :
     ∃ w : E → ℝ≥0∞, Measurable w ∧ ∫⁻ x, w x ≤ 1 ∧
       ∀ a b : E → ℝ≥0∞, Measurable a → Measurable b → (∃ M : ℝ≥0, ∀ l, a l ≤ M) →
-        (∀ l, a l ≤ b l + econv v a l) → ∀ l, a l ≤ b l + econv w b l := by
-  let u : ℕ → E → ℝ≥0∞ := fun n ↦ (fun f ↦ econv f v)^[n] v
+        (∀ l, a l ≤ b l + (v ⋆ₗ a) l) → ∀ l, a l ≤ b l + (w ⋆ₗ b) l := by
+  let u : ℕ → E → ℝ≥0∞ := fun n ↦ (fun f ↦ f ⋆ₗ v)^[n] v
   have hu0 : u 0 = v := rfl
-  have husucc : ∀ n, u (n + 1) = econv (u n) v := fun n ↦
-    Function.iterate_succ_apply' (fun f ↦ econv f v) n v
+  have husucc : ∀ n, u (n + 1) = u n ⋆ₗ v := fun n ↦
+    Function.iterate_succ_apply' (fun f ↦ f ⋆ₗ v) n v
   have hum : ∀ n, Measurable (u n) := by
     intro n
     induction n with
     | zero => exact hv
-    | succ n ih => rw [husucc]; exact measurable_econv ih hv
+    | succ n ih => rw [husucc]; exact measurable_lconvolution volume ih hv
   have hui : ∀ n, ∫⁻ x, u n x ≤ 2⁻¹ ^ (n + 1) := by
     intro n
     induction n with
     | zero => simpa [hu0] using hv2
     | succ n ih =>
-      rw [husucc, lintegral_econv (hum n) hv, pow_succ _ (n + 1)]
+      rw [husucc, lintegral_lconvolution_volume (hum n) hv, pow_succ _ (n + 1)]
       exact mul_le_mul' ih hv2
   refine ⟨fun x ↦ ∑' n, u n x, Measurable.tsum hum, ?_,
     fun a b ha hb ⟨M, hM⟩ h l ↦ ?_⟩
@@ -203,19 +185,18 @@ theorem exists_econv_neumann {v : E → ℝ≥0∞} (hv : Measurable v) (hv2 : �
     refine (tsum_le_tsum hui).trans_eq ?_
     rw [ENNReal.tsum_geometric_add_one, ENNReal.one_sub_inv_two, inv_inv,
       ENNReal.inv_mul_cancel two_ne_zero ENNReal.ofNat_ne_top]
-  have hsum : econv (fun x ↦ ∑' n, u n x) b l = ∑' n, econv (u n) b l := by
-    unfold econv
-    simp only [← ENNReal.tsum_mul_right]
+  have hsum : ((fun x ↦ ∑' n, u n x) ⋆ₗ b) l = ∑' n, (u n ⋆ₗ b) l := by
+    simp only [lconvolution_eq_lintegral_sub, ← ENNReal.tsum_mul_right]
     exact lintegral_tsum fun n ↦
       (((hum n).comp (measurable_id.const_sub l)).mul hb).aemeasurable
-  have hiter : ∀ n, a l ≤ b l + ∑ m ∈ Finset.range n, econv (u m) b l + econv (u n) a l := by
+  have hiter : ∀ n, a l ≤ b l + ∑ m ∈ Finset.range n, (u m ⋆ₗ b) l + (u n ⋆ₗ a) l := by
     intro n
     induction n with
     | zero => simpa [hu0] using h l
     | succ n ih =>
-      have hstep : econv (u n) a l ≤ econv (u n) b l + econv (u (n + 1)) a l := by
-        rw [husucc, ← econv_assoc (hum n) hv ha]
-        unfold econv
+      have hstep : (u n ⋆ₗ a) l ≤ (u n ⋆ₗ b) l + (u (n + 1) ⋆ₗ a) l := by
+        rw [husucc, ← lconvolution_assoc (hum n) hv ha]
+        simp only [lconvolution_eq_lintegral_sub (u n)]
         rw [← lintegral_add_left (show Measurable fun k ↦ u n (l - k) * b k from
           ((hum n).comp (measurable_id.const_sub l)).mul hb)]
         refine lintegral_mono fun k ↦ ?_
@@ -224,16 +205,17 @@ theorem exists_econv_neumann {v : E → ℝ≥0∞} (hv : Measurable v) (hv2 : �
       refine ih.trans ((add_le_add le_rfl hstep).trans_eq ?_)
       rw [Finset.sum_range_succ]
       ac_rfl
-  have hrem : ∀ n, econv (u n) a l ≤ 2⁻¹ ^ (n + 1) * M := by
+  have hrem : ∀ n, (u n ⋆ₗ a) l ≤ 2⁻¹ ^ (n + 1) * M := by
     intro n
-    calc econv (u n) a l ≤ ∫⁻ k, u n (l - k) * M :=
+    rw [lconvolution_eq_lintegral_sub]
+    calc ∫⁻ k, u n (l - k) * a k ≤ ∫⁻ k, u n (l - k) * M :=
           lintegral_mono fun k ↦ mul_le_mul' le_rfl (hM k)
       _ = (∫⁻ k, u n k) * M := by
         rw [lintegral_mul_const _ (show Measurable fun k ↦ u n (l - k) from
           (hum n).comp (measurable_id.const_sub l)), lintegral_sub_left_eq_self (u n) l]
       _ ≤ 2⁻¹ ^ (n + 1) * M := mul_le_mul' (hui n) le_rfl
-  have hlim : Tendsto (fun n : ℕ ↦ b l + econv (fun x ↦ ∑' n, u n x) b l + 2⁻¹ ^ (n + 1) * M)
-      atTop (𝓝 (b l + econv (fun x ↦ ∑' n, u n x) b l + 0 * M)) := by
+  have hlim : Tendsto (fun n : ℕ ↦ b l + ((fun x ↦ ∑' n, u n x) ⋆ₗ b) l + 2⁻¹ ^ (n + 1) * M)
+      atTop (𝓝 (b l + ((fun x ↦ ∑' n, u n x) ⋆ₗ b) l + 0 * M)) := by
     refine tendsto_const_nhds.add (ENNReal.Tendsto.mul_const ?_ (Or.inr ENNReal.coe_ne_top))
     exact (ENNReal.tendsto_pow_atTop_nhds_zero_of_lt_one
       (ENNReal.inv_lt_one.2 ENNReal.one_lt_two)).comp (tendsto_add_atTop_nat 1)

@@ -23,7 +23,7 @@ Theorem 7.6: in a uniformly localizable space there is a set which is interpolat
 -/
 
 open MeasureTheory Metric Set Complex Filter Topology
-open scoped ENNReal NNReal ComplexConjugate
+open scoped ENNReal NNReal ComplexConjugate ZeroAtInfty
 
 @[expose] public noncomputable section
 
@@ -79,39 +79,84 @@ theorem exists_det_basis_ne_zero {X : Type*} {P : Submodule ℂ (X → ℂ)} {n 
   rw [Matrix.linearIndependent_col_iff_isUnit, Matrix.isUnit_iff_isUnit_det] at hcol
   exact hcol.ne_zero
 
-omit [NormedSpace ℝ E] [FiniteDimensional ℝ E] [MeasureSpace E] [BorelSpace E]
-    [(volume : Measure E).IsAddHaarMeasure] in
-/-- A continuous function that vanishes at infinity is bounded. -/
-private theorem exists_norm_le_of_tendsto_cocompact {f : E → ℂ} (hc : Continuous f)
-    (h0 : Tendsto f (cocompact E) (𝓝 0)) : ∃ C : ℝ, 0 ≤ C ∧ ∀ x, ‖f x‖ ≤ C := by
-  obtain ⟨K, hK, hKf⟩ := mem_cocompact.1 (h0.norm.eventually_le_const
-    (show ‖(0 : ℂ)‖ < 1 by simp))
-  obtain ⟨C, hC⟩ := hK.exists_bound_of_continuousOn hc.continuousOn
-  refine ⟨max C 1, le_max_of_le_right zero_le_one, fun x ↦ ?_⟩
-  by_cases hx : x ∈ K
-  · exact le_max_of_le_left (hC x hx)
-  · exact le_max_of_le_right (hKf hx)
+/-- **Cramer's rule at Fekete points.** If the determinant of the values `v (z j) i` has maximal
+modulus, then the coefficients of `v x` in the basis of the columns have modulus at most `1`. -/
+private theorem norm_inv_mulVec_le_one {X : Type*} {n : ℕ} (v : X → Fin n → ℂ) (z : Fin n → X)
+    (hdet : (Matrix.of fun i j ↦ v (z j) i).det ≠ 0)
+    (hz : ∀ y : Fin n → X, ‖(Matrix.of fun i j ↦ v (y j) i).det‖ ≤
+      ‖(Matrix.of fun i j ↦ v (z j) i).det‖) (j : Fin n) (x : X) :
+    ‖((Matrix.of fun i j ↦ v (z j) i)⁻¹.mulVec (v x)) j‖ ≤ 1 := by
+  set A : Matrix (Fin n) (Fin n) ℂ := Matrix.of fun i j ↦ v (z j) i with hA
+  have hunit : IsUnit A.det := isUnit_iff_ne_zero.2 hdet
+  have h1 : A.det * (A⁻¹.mulVec (v x)) j = (A.updateCol j (v x)).det := by
+    have h2 : A.mulVec (A⁻¹.mulVec (v x)) = v x := by
+      rw [Matrix.mulVec_mulVec, Matrix.mul_nonsing_inv A hunit, Matrix.one_mulVec]
+    have h3 : A.cramer (v x) = A.det • A⁻¹.mulVec (v x) := by
+      conv_lhs => rw [← h2]
+      rw [Matrix.cramer_eq_adjugate_mulVec, Matrix.mulVec_mulVec, Matrix.adjugate_mul,
+        Matrix.smul_mulVec, Matrix.one_mulVec]
+    rw [← Matrix.cramer_apply, h3]
+    rfl
+  have h4 : A.updateCol j (v x) = Matrix.of fun i k ↦ v (Function.update z j x k) i := by
+    ext i k
+    rw [Matrix.updateCol_apply]
+    rcases eq_or_ne k j with rfl | hk
+    · simp
+    · simp [hk, hA]
+  have h5 : ‖A.det * (A⁻¹.mulVec (v x)) j‖ ≤ ‖A.det‖ * 1 := by
+    rw [h1, h4, mul_one]
+    exact hz _
+  rw [norm_mul] at h5
+  exact le_of_mul_le_mul_left h5 (norm_pos_iff.2 hdet)
+
+/-- A space of dimension `n` with `n` functions that interpolate `n` points with a nonzero
+determinant of values: every function of the space is recovered from its values at the points. -/
+private theorem eq_sum_of_interpolation {X : Type*} {P : Submodule ℂ (X → ℂ)} {n : ℕ}
+    (b : Module.Basis (Fin n) ℂ P) (z : Fin n → X)
+    (hdet : (Matrix.of fun i j ↦ (b i : X → ℂ) (z j)).det ≠ 0) {L : Fin n → X → ℂ}
+    (hmem : ∀ j, L j ∈ P) (hdelta : ∀ i j, L i (z j) = if i = j then 1 else 0) {f : X → ℂ}
+    (hf : f ∈ P) (x : X) : f x = ∑ j, f (z j) * L j x := by
+  set g : P := ⟨f, hf⟩ - ∑ j, f (z j) • ⟨L j, hmem j⟩ with hg
+  have hgz : ∀ k, (g : X → ℂ) (z k) = 0 := by
+    intro k
+    simp [hg, hdelta]
+  have hrepr : ∀ y, (g : X → ℂ) y = ∑ i, b.repr g i * (b i : X → ℂ) y := by
+    intro y
+    have := congrArg (fun q : P ↦ (q : X → ℂ) y) (b.sum_repr g)
+    simp only [AddSubmonoidClass.coe_finsetSum, Finset.sum_apply, SetLike.val_smul,
+      Pi.smul_apply, smul_eq_mul] at this
+    exact this.symm
+  have hc0 : (fun i ↦ b.repr g i) = 0 := by
+    refine Matrix.eq_zero_of_vecMul_eq_zero hdet ?_
+    funext k
+    have := hrepr (z k)
+    rw [hgz] at this
+    exact this.symm
+  have : (g : X → ℂ) x = 0 := by
+    rw [hrepr]
+    exact Finset.sum_eq_zero fun i _ ↦ by rw [congrFun hc0 i, Pi.zero_apply, zero_mul]
+  simpa [hg, sub_eq_zero] using this
 
 omit [NormedSpace ℝ E] [FiniteDimensional ℝ E] [MeasureSpace E] [BorelSpace E]
     [(volume : Measure E).IsAddHaarMeasure] in
-/-- Fekete points of a finite-dimensional space of continuous functions that vanish at infinity:
-Lagrange functions bounded by `1`. -/
-theorem exists_fekete {P : Submodule ℂ (E → ℂ)} [FiniteDimensional ℂ P]
-    (hc : ∀ f ∈ P, Continuous f) (h0 : ∀ f ∈ P, Tendsto f (cocompact E) (𝓝 0)) :
-    ∃ (s : Finset E) (l : E → E → ℂ), (∀ a ∈ s, l a ∈ P) ∧ (∀ a ∈ s, ∀ x, ‖l a x‖ ≤ 1) ∧
-      (open scoped Classical in ∀ a ∈ s, ∀ b ∈ s, l a b = if a = b then 1 else 0) ∧
-      ∀ f ∈ P, ∀ x, f x = ∑ a ∈ s, f a * l a x := by
-  classical
-  set n := Module.finrank ℂ P
-  set b : Module.Basis (Fin n) ℂ P := Module.finBasis ℂ P
+/-- For functions that vanish at infinity, the determinant of their values at `n` points attains a
+positive maximum of its modulus. -/
+private theorem exists_forall_norm_det_le {P : Submodule ℂ (E → ℂ)} {n : ℕ}
+    (b : Module.Basis (Fin n) ℂ P) (hc : ∀ f ∈ P, Continuous f)
+    (h0 : ∀ f ∈ P, Tendsto f (cocompact E) (𝓝 0)) :
+    ∃ z : Fin n → E, (Matrix.of fun i j ↦ (b i : E → ℂ) (z j)).det ≠ 0 ∧
+      ∀ y : Fin n → E, ‖(Matrix.of fun i j ↦ (b i : E → ℂ) (y j)).det‖ ≤
+        ‖(Matrix.of fun i j ↦ (b i : E → ℂ) (z j)).det‖ := by
   set M : (Fin n → E) → Matrix (Fin n) (Fin n) ℂ :=
-    fun y ↦ Matrix.of fun i j ↦ (b i : E → ℂ) (y j) with hM
+    fun y ↦ Matrix.of fun i j ↦ (b i : E → ℂ) (y j)
   have hcont : Continuous fun y ↦ ‖(M y).det‖ :=
     (Continuous.matrix_det (continuous_matrix fun i j ↦
       (hc _ (b i).property).comp (continuous_apply j))).norm
-  have hbd := fun i ↦ exists_norm_le_of_tendsto_cocompact (hc _ (b i).property)
-    (h0 _ (b i).property)
-  choose C _ hC using hbd
+  have hbd : ∀ i, ∃ C : ℝ, ∀ x, ‖(b i : E → ℂ) x‖ ≤ C := fun i ↦ by
+    obtain ⟨C, hC⟩ := (ZeroAtInftyContinuousMap.isBounded_range
+      ⟨⟨_, hc _ (b i).property⟩, h0 _ (b i).property⟩).exists_norm_le
+    exact ⟨C, fun x ↦ hC _ (mem_range_self x)⟩
+  choose C hC using hbd
   have htend : Tendsto (fun y ↦ (M y).det) (cocompact (Fin n → E)) (𝓝 0) := by
     rw [← coprodᵢ_cocompact, Filter.coprodᵢ, tendsto_iSup]
     intro j
@@ -133,12 +178,23 @@ theorem exists_fekete {P : Submodule ℂ (E → ℂ)} [FiniteDimensional ℂ P]
     have := htend.norm
     rw [norm_zero] at this
     exact this.eventually_le_const (norm_pos_iff.2 hy₀)
-  set A := M z with hAdef
-  have hdet : A.det ≠ 0 := by
-    intro h
-    have := hz y₀
-    rw [h, norm_zero] at this
-    exact hy₀ (norm_le_zero_iff.1 this)
+  refine ⟨z, fun h ↦ hy₀ (norm_le_zero_iff.1 ?_), hz⟩
+  have := hz y₀
+  rwa [h, norm_zero] at this
+omit [NormedSpace ℝ E] [FiniteDimensional ℝ E] [MeasureSpace E] [BorelSpace E]
+    [(volume : Measure E).IsAddHaarMeasure] in
+/-- Fekete points of a finite-dimensional space of continuous functions that vanish at infinity:
+Lagrange functions bounded by `1`. -/
+theorem exists_fekete {P : Submodule ℂ (E → ℂ)} [FiniteDimensional ℂ P]
+    (hc : ∀ f ∈ P, Continuous f) (h0 : ∀ f ∈ P, Tendsto f (cocompact E) (𝓝 0)) :
+    ∃ (s : Finset E) (l : E → E → ℂ), (∀ a ∈ s, l a ∈ P) ∧ (∀ a ∈ s, ∀ x, ‖l a x‖ ≤ 1) ∧
+      (open scoped Classical in ∀ a ∈ s, ∀ b ∈ s, l a b = if a = b then 1 else 0) ∧
+      ∀ f ∈ P, ∀ x, f x = ∑ a ∈ s, f a * l a x := by
+  classical
+  set n := Module.finrank ℂ P
+  set b : Module.Basis (Fin n) ℂ P := Module.finBasis ℂ P
+  obtain ⟨z, hdet, hz⟩ := exists_forall_norm_det_le b hc h0
+  set A : Matrix (Fin n) (Fin n) ℂ := Matrix.of fun i j ↦ (b i : E → ℂ) (z j) with hAdef
   have hunit : IsUnit A.det := isUnit_iff_ne_zero.2 hdet
   set L : Fin n → E → ℂ := fun j x ↦ (A⁻¹.mulVec fun i ↦ (b i : E → ℂ) x) j with hL
   have hmem : ∀ j, L j ∈ P := by
@@ -151,57 +207,16 @@ theorem exists_fekete {P : Submodule ℂ (E → ℂ)} [FiniteDimensional ℂ P]
   have hdelta : ∀ i j, L i (z j) = if i = j then 1 else 0 := by
     intro i j
     have : L i (z j) = (A⁻¹ * A) i j := by
-      simp [hL, hAdef, hM, Matrix.mulVec, dotProduct, Matrix.mul_apply]
+      simp [hL, hAdef, Matrix.mulVec, dotProduct, Matrix.mul_apply]
     rw [this, Matrix.nonsing_inv_mul A hunit, Matrix.one_apply]
   have hinj : Function.Injective z := by
     intro i j hij
     by_contra hne
-    exact hdet (Matrix.det_zero_of_column_eq hne fun k ↦ by simp [hAdef, hM, hij])
-  have hbound : ∀ j x, ‖L j x‖ ≤ 1 := by
-    intro j x
-    set v : Fin n → ℂ := fun i ↦ (b i : E → ℂ) x
-    have h1 : A.det * L j x = (A.updateCol j v).det := by
-      have h2 : A.mulVec (A⁻¹.mulVec v) = v := by
-        rw [Matrix.mulVec_mulVec, Matrix.mul_nonsing_inv A hunit, Matrix.one_mulVec]
-      have h3 : A.cramer v = A.det • A⁻¹.mulVec v := by
-        conv_lhs => rw [← h2]
-        rw [Matrix.cramer_eq_adjugate_mulVec, Matrix.mulVec_mulVec, Matrix.adjugate_mul,
-          Matrix.smul_mulVec, Matrix.one_mulVec]
-      rw [← Matrix.cramer_apply, h3]
-      rfl
-    have h4 : A.updateCol j v = M (Function.update z j x) := by
-      ext i k
-      rw [Matrix.updateCol_apply]
-      rcases eq_or_ne k j with rfl | hk
-      · simp [v, hM]
-      · simp [hk, hAdef, hM]
-    have h5 : ‖A.det * L j x‖ ≤ ‖A.det‖ * 1 := by
-      rw [h1, h4, mul_one]
-      exact hz _
-    rw [norm_mul] at h5
-    exact le_of_mul_le_mul_left h5 (norm_pos_iff.2 hdet)
-  have hrepr : ∀ f ∈ P, ∀ x, f x = ∑ j, f (z j) * L j x := by
-    intro f hf x
-    set g : P := ⟨f, hf⟩ - ∑ j, f (z j) • ⟨L j, hmem j⟩ with hg
-    have hgz : ∀ k, (g : E → ℂ) (z k) = 0 := by
-      intro k
-      simp [hg, hdelta]
-    have hrepr : ∀ y, (g : E → ℂ) y = ∑ i, b.repr g i * (b i : E → ℂ) y := by
-      intro y
-      have := congrArg (fun q : P ↦ (q : E → ℂ) y) (b.sum_repr g)
-      simp only [AddSubmonoidClass.coe_finsetSum, Finset.sum_apply, SetLike.val_smul,
-        Pi.smul_apply, smul_eq_mul] at this
-      exact this.symm
-    have hc0 : (fun i ↦ b.repr g i) = 0 := by
-      refine Matrix.eq_zero_of_vecMul_eq_zero hdet ?_
-      funext k
-      have := hrepr (z k)
-      rw [hgz] at this
-      exact this.symm
-    have : (g : E → ℂ) x = 0 := by
-      rw [hrepr]
-      exact Finset.sum_eq_zero fun i _ ↦ by rw [congrFun hc0 i, Pi.zero_apply, zero_mul]
-    simpa [hg, sub_eq_zero] using this
+    exact hdet (Matrix.det_zero_of_column_eq hne fun k ↦ by simp [hAdef, hij])
+  have hbound : ∀ j x, ‖L j x‖ ≤ 1 := fun j x ↦
+    norm_inv_mulVec_le_one (fun x i ↦ (b i : E → ℂ) x) z hdet hz j x
+  have hrepr : ∀ f ∈ P, ∀ x, f x = ∑ j, f (z j) * L j x := fun f hf x ↦
+    eq_sum_of_interpolation b z hdet hmem hdelta hf x
   set l : E → E → ℂ := fun a x ↦ ∑ j, if z j = a then L j x else 0
   have hl : ∀ j, l (z j) = L j := by
     intro j
@@ -229,24 +244,6 @@ theorem enorm_le_eLpNorm_top {f : E → ℂ} (hf : Continuous f) (x : E) :
   have hcl : IsClosed {y | ‖f y‖ₑ ≤ eLpNorm f ∞ volume} := isClosed_le hf.eNorm continuous_const
   have := hd x
   rwa [hcl.closure_eq] at this
-
-omit [NormedSpace ℝ E] [FiniteDimensional ℝ E] [(volume : Measure E).IsAddHaarMeasure] in
-/-- The integrals of an integrable function outside large balls tend to `0`. -/
-private theorem tendsto_setLIntegral_lt_norm {g : E → ℝ≥0∞} (hg : Measurable g)
-    (hfin : ∫⁻ u, g u ≠ ∞) :
-    Tendsto (fun t : ℝ ↦ ∫⁻ u in {u : E | t < ‖u‖}, g u) atTop (𝓝 0) := by
-  have hS : ∀ t : ℝ, MeasurableSet {u : E | t < ‖u‖} := fun t ↦
-    (isOpen_lt continuous_const continuous_norm).measurableSet
-  simp only [← lintegral_indicator (hS _)]
-  rw [show (0 : ℝ≥0∞) = ∫⁻ _ : E, 0 by simp]
-  refine tendsto_lintegral_filter_of_dominated_convergence g
-    (Eventually.of_forall fun t ↦ hg.indicator (hS t))
-    (Eventually.of_forall fun t ↦ Eventually.of_forall fun u ↦ indicator_le_self _ _ _) hfin
-    (Eventually.of_forall fun u ↦ ?_)
-  refine tendsto_const_nhds.congr' ?_
-  filter_upwards [eventually_ge_atTop ‖u‖] with t ht
-  rw [indicator_of_notMem]
-  exact not_lt.2 ht
 
 /-- A function dominated by a translate of an envelope of the amalgam space vanishes at
 infinity. -/
@@ -299,7 +296,7 @@ private theorem exists_tail_le {Θ : E → ℝ≥0∞} (hΘ : amalgamNorm Θ < �
   obtain ⟨C, hC⟩ := exists_tsum_indicator_le E
   set tail : ℝ → ℝ≥0∞ := fun t ↦ ∫⁻ u in {u : E | t < ‖u‖}, sup1 Θ u
   have htail0 : Tendsto tail atTop (𝓝 0) :=
-    tendsto_setLIntegral_lt_norm (measurable_sup1 Θ) (by rw [← amalgamNorm_eq]; exact hΘ.ne)
+    tendsto_setLIntegral_norm_gt (measurable_sup1 Θ) (by rw [← amalgamNorm_eq]; exact hΘ.ne)
   have hsum0 : Tendsto (fun R : ℝ ↦ ∑ γ ∈ S, ‖c γ‖ₑ * (C * N0 * tail (R - ‖p γ‖ - 1)))
       atTop (𝓝 0) := by
     rw [show (0 : ℝ≥0∞) = ∑ γ ∈ S, ‖c γ‖ₑ * (C * N0 * 0) by simp]
@@ -422,7 +419,7 @@ theorem le_tsum_enorm_of_weakConv {f : E → ℂ} (hfc : Continuous f) {s : ℕ 
 partial sums of the frame expansion. -/
 private theorem eLpNorm_top_le_of_partialSums {Γ : Set E} {Θ : E → ℝ≥0∞} {F G : Γ → E → ℂ}
     {K : E → E → ℂ} (h : IsLocFrame Γ Θ F G K) {Λ : Set E} {N0 : ℕ}
-    (hΛrel : IsRelSep N0 ((↑) : Λ → E)) [Countable Λ] {S : ℕ → Finset Γ}
+    (hΛrel : IsRelSep N0 ((↑) : Λ → E)) {S : ℕ → Finset Γ}
     (hSlim : Tendsto S atTop atTop)
     (hS : ∀ (c : Γ → ℂ) n x, ‖∑ γ ∈ S n, c γ * F γ x‖ₑ ≤
       ∑' a : Λ, ‖∑ γ ∈ S n, c γ * F γ a‖ₑ)
@@ -531,6 +528,115 @@ theorem IsLocFrame.exists_subseq_tendstoLocallyUniformly_family {Γ : Set E} {Θ
     fun i ↦ (hg i trivial).2, fun i ↦ ?_⟩
   exact ContinuousMap.tendsto_iff_tendstoLocallyUniformly.1 (tendsto_pi_nhds.1 hlim i)
 
+omit [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E] [MeasureSpace E]
+    [BorelSpace E] [(volume : Measure E).IsAddHaarMeasure] in
+/-- A finite combination of the functions of a frame belongs to `V^∞`. -/
+private theorem sum_mul_mem_rangeSpace_top {Γ : Set E} (S : Finset Γ) (c : Γ → ℂ)
+    (F : Γ → E → ℂ) : (fun x ↦ ∑ γ ∈ S, c γ * F γ x) ∈ rangeSpace F ∞ := by
+  classical
+  refine ⟨fun γ ↦ if γ ∈ S then c γ else 0, ?_, fun x ↦ ?_⟩
+  · rw [lpNorm, ite_eq_left rfl]
+    refine lt_of_le_of_lt (iSup_le fun γ ↦ ?_)
+      (ENNReal.sum_lt_top.2 fun γ (_ : γ ∈ S) ↦ eNorm_lt_top (x := c γ))
+    by_cases hγ : γ ∈ S
+    · simp only [ite_eq_left hγ]
+      exact Finset.single_le_sum (f := fun γ ↦ ‖c γ‖ₑ) (fun _ _ ↦ zero_le) hγ
+    · simp [hγ]
+  · rw [tsum_eq_sum (s := S) fun γ hγ ↦ by simp [hγ]]
+    exact Finset.sum_congr rfl fun γ hγ ↦ by simp [hγ]
+
+/-- The functions of the span of finitely many functions of a frame are finite combinations of
+them, continuous, vanish at infinity and belong to `V^∞`. -/
+private theorem IsLocFrame.span_properties {Γ : Set E} {Θ : E → ℝ≥0∞} {F G : Γ → E → ℂ}
+    {K : E → E → ℂ} (h : IsLocFrame Γ Θ F G K) (S : Finset Γ) :
+    ∀ f ∈ Submodule.span ℂ (F '' (S : Set Γ)),
+      (∃ c : Γ → ℂ, ∀ x, f x = ∑ γ ∈ S, c γ * F γ x) ∧ Continuous f ∧
+        Tendsto f (cocompact E) (𝓝 0) ∧ f ∈ rangeSpace F ∞ := by
+  intro f hf
+  obtain ⟨c, hc⟩ := (Submodule.mem_span_image_finset_iff_exists_fun' ℂ).1 hf
+  have hfc : f = fun x ↦ ∑ γ ∈ S, c γ * F γ x := by
+    funext x
+    simp [← hc]
+  refine ⟨⟨c, fun x ↦ congrFun hfc x⟩, ?_, ?_, ?_⟩ <;> rw [hfc]
+  · exact continuous_finsetSum _ fun γ _ ↦ continuous_const.mul (h.continuous_left γ)
+  · rw [show (0 : ℂ) = ∑ γ ∈ S, c γ * 0 by simp]
+    exact tendsto_finsetSum _ fun γ _ ↦
+      (tendsto_zero_of_enorm_le_envelope h.amalgamNorm_lt_top (h.norm_left_le γ)).const_mul _
+  · exact sum_mul_mem_rangeSpace_top S c F
+
+/-- The Lagrange functions of the finite sets `s j`, taken at points that converge to the points
+of the weak limit `Λ`, have a subsequence that converges to Lagrange functions of `Λ`. -/
+private theorem IsLocFrame.exists_lagrange_limit {Γ : Set E} {Θ : E → ℝ≥0∞} {F G : Γ → E → ℂ}
+    {K : E → E → ℂ} (h : IsLocFrame Γ Θ F G K) {Λ : Set E} [Countable Λ] {s : ℕ → Finset E}
+    (hΛ : WeakConv (fun j ↦ (s j : Set E)) Λ) {l : ℕ → E → E → ℂ}
+    (hlV : ∀ j, ∀ a ∈ s j, l j a ∈ rangeSpace F ∞) (hlc : ∀ j, ∀ a ∈ s j, Continuous (l j a))
+    (hl1 : ∀ j, ∀ a ∈ s j, ∀ x, ‖l j a x‖ ≤ 1)
+    (hlδ : open scoped Classical in
+      ∀ j, ∀ a ∈ s j, ∀ b ∈ s j, l j a b = if a = b then 1 else 0) :
+    ∃ g : Λ → E → ℂ, (∀ a, g a ∈ rangeSpace F ∞) ∧ (∀ a, Continuous (g a)) ∧
+      (∀ a x, ‖g a x‖ ≤ 1) ∧
+      open scoped Classical in ∀ a b : Λ, g a b = if a = b then 1 else 0 := by
+  classical
+  have hpts := fun a : Λ ↦ hΛ.exists_tendsto a.prop
+  choose y hymem hylim using hpts
+  set m : Λ → ℕ → E → ℂ := fun a j ↦ if y a j ∈ s j then l j (y a j) else 0 with hm
+  have hmV : ∀ a j, m a j ∈ rangeSpace F ∞ := by
+    intro a j
+    simp only [hm]
+    split_ifs with hy
+    · exact hlV _ _ hy
+    · exact ⟨0, by simp [lpNorm], fun x ↦ by simp⟩
+  have hmc : ∀ a j, Continuous (m a j) := by
+    intro a j
+    simp only [hm]
+    split_ifs with hy
+    · exact hlc _ _ hy
+    · exact continuous_zero
+  have hm1 : ∀ a j x, ‖m a j x‖ ≤ 1 := by
+    intro a j x
+    simp only [hm]
+    split_ifs with hy
+    · exact hl1 _ _ hy x
+    · simp
+  obtain ⟨φ, g, hφ, hg, hgc, hg1, hglim⟩ := h.exists_subseq_tendstoLocallyUniformly_family
+    hmV hmc hm1
+  have hgδ : ∀ a b : Λ, g a b = if a = b then 1 else 0 := by
+    intro a b
+    have hlim : Tendsto (fun j ↦ m a (φ j) (y b (φ j))) atTop (𝓝 (g a b)) :=
+      tendsto_comp_of_locally_uniform_limit (hgc a).continuousAt
+        ((hylim b).comp hφ.tendsto_atTop) (fun u hu ↦ hglim a u hu b)
+    refine tendsto_nhds_unique hlim (tendsto_const_nhds.congr' ?_)
+    have key : ∀ᶠ j in atTop, m a j (y b j) = if a = b then 1 else 0 := by
+      have hne : ∀ᶠ j in atTop, a ≠ b → y a j ≠ y b j := by
+        by_cases hab : a = b
+        · exact Eventually.of_forall fun _ h ↦ absurd hab h
+        have hab' : (a : E) ≠ b := fun h ↦ hab (Subtype.ext h)
+        filter_upwards [((hylim a).dist (hylim b)).eventually_const_lt (dist_pos.2 hab')]
+          with j hj _ heq
+        rw [heq, dist_self] at hj
+        exact lt_irrefl _ hj
+      filter_upwards [hymem a, hymem b, hne] with j ha hb hne
+      rw [Finset.mem_coe] at ha hb
+      simp only [hm, ite_eq_left ha]
+      rw [hlδ _ _ ha _ hb]
+      by_cases hab : a = b
+      · subst hab; simp
+      · rw [ite_eq_right hab, ite_eq_right (hne hab)]
+    filter_upwards [hφ.tendsto_atTop.eventually key] with j hj using hj.symm
+  exact ⟨g, hg, hgc, hg1, hgδ⟩
+
+/-- A function which is interpolated by Lagrange functions bounded by `1` is bounded by the sum of
+its moduli at the nodes. -/
+private theorem enorm_le_sum_of_lagrange {X : Type*} {s : Finset X} {l : X → X → ℂ}
+    (hl : ∀ a ∈ s, ∀ x, ‖l a x‖ ≤ 1) {f : X → ℂ} (hf : ∀ x, f x = ∑ a ∈ s, f a * l a x)
+    (x : X) : ‖f x‖ₑ ≤ ∑ a ∈ s, ‖f a‖ₑ := by
+  rw [hf x]
+  refine (eNorm_sum_le _ _).trans (Finset.sum_le_sum fun b hb ↦ ?_)
+  rw [eNorm_mul]
+  refine mul_le_of_le_one_right' ?_
+  rw [← ofReal_norm]
+  exact ENNReal.ofReal_le_one.2 (hl b hb x)
+
 /-- **Theorem 7.6.** -/
 theorem IsLocFrame.exists_fekete_set {Γ : Set E} {Θ : E → ℝ≥0∞} {F G : Γ → E → ℂ}
     {K : E → E → ℂ} (h : IsLocFrame Γ Θ F G K) (hu : IsUniformlyLocalized F) :
@@ -557,48 +663,12 @@ theorem IsLocFrame.exists_fekete_set {Γ : Set E} {Θ : E → ℝ≥0∞} {F G :
     FiniteDimensional.span_of_finite ℂ ((S n).finite_toSet.image F)
   have hPmono : Monotone P := fun n m hnm ↦
     Submodule.span_mono (image_mono (Finset.coe_subset.2 (hSmono hnm)))
-  have hPrepr : ∀ n, ∀ f ∈ P n, ∃ c : Γ → ℂ, ∀ x, f x = ∑ γ ∈ S n, c γ * F γ x := by
-    intro n f hf
-    induction hf using Submodule.span_induction with
-    | mem f hf =>
-      obtain ⟨γ, hγ, rfl⟩ := hf
-      refine ⟨Pi.single γ 1, fun x ↦ ?_⟩
-      rw [Finset.sum_eq_single_of_mem γ hγ fun b _ hb ↦ by simp [hb]]
-      simp
-    | zero => exact ⟨0, fun x ↦ by simp⟩
-    | add f g _ _ hf hg =>
-      obtain ⟨c, hc⟩ := hf
-      obtain ⟨d, hd⟩ := hg
-      exact ⟨c + d, fun x ↦ by simp [hc, hd, add_mul, Finset.sum_add_distrib]⟩
-    | smul a f _ hf =>
-      obtain ⟨c, hc⟩ := hf
-      exact ⟨a • c, fun x ↦ by simp [hc, Finset.mul_sum, mul_assoc]⟩
-  have hPcont : ∀ n, ∀ f ∈ P n, Continuous f := by
-    intro n f hf
-    obtain ⟨c, hc⟩ := hPrepr n f hf
-    rw [funext hc]
-    exact continuous_finsetSum _ fun γ _ ↦ continuous_const.mul (h.continuous_left γ)
-  have hP0 : ∀ n, ∀ f ∈ P n, Tendsto f (cocompact E) (𝓝 0) := by
-    intro n f hf
-    obtain ⟨c, hc⟩ := hPrepr n f hf
-    rw [funext hc, show (0 : ℂ) = ∑ γ ∈ S n, c γ * 0 by simp]
-    exact tendsto_finsetSum _ fun γ _ ↦
-      (tendsto_zero_of_enorm_le_envelope hΘ (h.norm_left_le γ)).const_mul _
-  have hPrange : ∀ n, ∀ f ∈ P n, f ∈ rangeSpace F ∞ := by
-    intro n f hf
-    obtain ⟨c, hc⟩ := hPrepr n f hf
-    set d : Γ → ℂ := fun γ ↦ if γ ∈ S n then c γ else 0 with hd
-    refine ⟨d, ?_, fun x ↦ ?_⟩
-    · rw [lpNorm, ite_eq_left rfl]
-      refine lt_of_le_of_lt (iSup_le fun γ ↦ ?_)
-        (ENNReal.sum_lt_top.2 fun γ (_ : γ ∈ S n) ↦ eNorm_lt_top (x := c γ))
-      by_cases hγ : γ ∈ S n
-      · rw [hd]
-        simp only [ite_eq_left hγ]
-        exact Finset.single_le_sum (f := fun γ ↦ ‖c γ‖ₑ) (fun _ _ ↦ zero_le) hγ
-      · simp [hd, hγ]
-    · rw [tsum_eq_sum (s := S n) fun γ hγ ↦ by simp [hd, hγ], hc]
-      exact Finset.sum_congr rfl fun γ hγ ↦ by simp [hd, hγ]
+  have hP := fun n ↦ h.span_properties (S n)
+  have hPrepr : ∀ n, ∀ f ∈ P n, ∃ c : Γ → ℂ, ∀ x, f x = ∑ γ ∈ S n, c γ * F γ x :=
+    fun n f hf ↦ (hP n f hf).1
+  have hPcont : ∀ n, ∀ f ∈ P n, Continuous f := fun n f hf ↦ (hP n f hf).2.1
+  have hP0 : ∀ n, ∀ f ∈ P n, Tendsto f (cocompact E) (𝓝 0) := fun n f hf ↦ (hP n f hf).2.2.1
+  have hPrange : ∀ n, ∀ f ∈ P n, f ∈ rangeSpace F ∞ := fun n f hf ↦ (hP n f hf).2.2.2
   -- Fekete points and their separation
   have hfek := fun n ↦
     have := hPfin n
@@ -630,47 +700,9 @@ theorem IsLocFrame.exists_fekete_set {Γ : Set E} {Θ : E → ℝ≥0∞} {F G :
     rw [← Subtype.val_injective.encard_image, Subtype.image_preimage_coe]
     exact hΛN z
   have : Countable Λ := hΛrel.countable
-  -- the limits of the Lagrange functions
-  have hpts := fun a : Λ ↦ hΛ.exists_tendsto a.prop
-  choose y hymem hylim using hpts
-  set m : Λ → ℕ → E → ℂ := fun a j ↦ if y a j ∈ s (k j) then l (k j) (y a j) else 0 with hm
-  have hmP : ∀ a j, m a j ∈ P (k j) := by
-    intro a j
-    simp only [hm]
-    split_ifs with hy
-    · exact hlP _ _ hy
-    · exact zero_mem _
-  have hm1 : ∀ a j x, ‖m a j x‖ ≤ 1 := by
-    intro a j x
-    simp only [hm]
-    split_ifs with hy
-    · exact hl1 _ _ hy x
-    · simp
-  obtain ⟨φ, g, hφ, hg, hgc, hg1, hglim⟩ := h.exists_subseq_tendstoLocallyUniformly_family
-    (fun a j ↦ hPrange _ _ (hmP a j)) (fun a j ↦ hPcont _ _ (hmP a j)) hm1
-  have hgδ : ∀ a b : Λ, g a b = if a = b then 1 else 0 := by
-    intro a b
-    have hlim : Tendsto (fun j ↦ m a (φ j) (y b (φ j))) atTop (𝓝 (g a b)) :=
-      tendsto_comp_of_locally_uniform_limit (hgc a).continuousAt
-        ((hylim b).comp hφ.tendsto_atTop) (fun u hu ↦ hglim a u hu b)
-    refine tendsto_nhds_unique hlim (tendsto_const_nhds.congr' ?_)
-    have key : ∀ᶠ j in atTop, m a j (y b j) = if a = b then 1 else 0 := by
-      have hne : ∀ᶠ j in atTop, a ≠ b → y a j ≠ y b j := by
-        by_cases hab : a = b
-        · exact Eventually.of_forall fun _ h ↦ absurd hab h
-        have hab' : (a : E) ≠ b := fun h ↦ hab (Subtype.ext h)
-        filter_upwards [((hylim a).dist (hylim b)).eventually_const_lt (dist_pos.2 hab')]
-          with j hj _ heq
-        rw [heq, dist_self] at hj
-        exact lt_irrefl _ hj
-      filter_upwards [hymem a, hymem b, hne] with j ha hb hne
-      rw [Finset.mem_coe] at ha hb
-      simp only [hm, ite_eq_left ha]
-      rw [hlδ _ _ ha _ hb]
-      by_cases hab : a = b
-      · subst hab; simp
-      · rw [ite_eq_right hab, ite_eq_right (hne hab)]
-    filter_upwards [hφ.tendsto_atTop.eventually key] with j hj using hj.symm
+  obtain ⟨g, hg, hgc, hg1, hgδ⟩ := h.exists_lagrange_limit (s := fun j ↦ s (k j)) hΛ
+    (l := fun j ↦ l (k j)) (fun j a ha ↦ hPrange _ _ (hlP _ a ha))
+    (fun j a ha ↦ hPcont _ _ (hlP _ a ha)) (fun j ↦ hl1 (k j)) (fun j ↦ hlδ (k j))
   refine ⟨Λ, g, hΛsep', hg, fun a ↦ ?_, hgδ, fun f hf ↦ ?_⟩
   · refine le_antisymm ?_ ?_
     · rw [eLpNorm_exponent_top (hgc a).aestronglyMeasurable]
@@ -693,12 +725,7 @@ theorem IsLocFrame.exists_fekete_set {Γ : Set E} {Θ : E → ℝ≥0∞} {F G :
     · obtain ⟨R, hR0, hR⟩ := exists_tail_le hΘ (S n) c (fun γ ↦ (γ : E)) N0 hle hε
       exact ⟨R, hR0, fun j ↦ hR _ (hrel _)⟩
     · filter_upwards [hk.tendsto_atTop.eventually_ge_atTop n] with j hjn
-      rw [hlrepr (k j) f (hPmono hjn hf) x]
-      refine (eNorm_sum_le _ _).trans (Finset.sum_le_sum fun b hb ↦ ?_)
-      rw [eNorm_mul]
-      refine mul_le_of_le_one_right' ?_
-      rw [← ofReal_norm]
-      exact ENNReal.ofReal_le_one.2 (hl1 (k j) b hb x)
+      exact enorm_le_sum_of_lagrange (hl1 (k j)) (hlrepr (k j) f (hPmono hjn hf)) x
   -- density of the finite-dimensional spaces
   refine eLpNorm_top_le_of_partialSums h hΛrel hSlim (fun c n x ↦ ?_) hf
   refine hfinite n (fun x ↦ ∑ γ ∈ S n, c γ * F γ x) ?_ x

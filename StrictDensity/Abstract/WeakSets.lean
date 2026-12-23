@@ -92,6 +92,7 @@ theorem exists_subseq_weakConv (Λ : ℕ → Set E) :
     exact hyn (χ j) (mem_thickening_iff.2 ⟨a, hva, hj⟩)
 
 omit [NormedSpace ℝ E] [FiniteDimensional ℝ E] in
+/-- A subsequence of a weakly convergent sequence has the same limit. -/
 theorem WeakConv.subseq {Λ : ℕ → Set E} {Γ : Set E} (h : WeakConv Λ Γ) {k : ℕ → ℕ}
     (hk : StrictMono k) : WeakConv (fun j ↦ Λ (k j)) Γ := by
   exact fun R ε hR hε ↦ hk.tendsto_atTop.eventually (h R ε hR hε)
@@ -229,6 +230,7 @@ theorem WeakConv.le_dist {Λ : ℕ → Set E} {Γ : Set E} (h : WeakConv Λ Γ) 
   exact hδ j _ h1 _ h2 (dist_pos.1 h3)
 
 omit [NormedSpace ℝ E] [FiniteDimensional ℝ E] in
+/-- A relatively separated set is closed. -/
 theorem IsRelativelySeparated.isClosed {Λ : Set E} (h : IsRelativelySeparated Λ) : IsClosed Λ := by
   obtain ⟨N, hN⟩ := h
   refine isClosed_of_closure_subset fun x hx ↦ ?_
@@ -265,6 +267,7 @@ theorem exists_encard_le_of_le_dist {δ : ℝ} (hδ : 0 < δ) : ∃ N : ℕ, ∀
   rw [dist_sub_right] at h3
   linarith [hsep a ha.1 b hb.1 hne]
 
+/-- A separated set is relatively separated. -/
 theorem IsSeparated.isRelativelySeparated {Λ : Set E} (h : IsSeparated Λ) :
     IsRelativelySeparated Λ := by
   obtain ⟨δ, hδ, hsep⟩ := h

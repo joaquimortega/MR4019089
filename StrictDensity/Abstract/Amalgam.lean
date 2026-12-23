@@ -50,6 +50,7 @@ def IsRelSep {J : Type*} (N : ℕ) (y : J → E) : Prop :=
 def lpE {ι : Type*} (p : ℝ≥0∞) (g : ι → ℝ≥0∞) : ℝ≥0∞ :=
   if p = ∞ then ⨆ i, g i else (∑' i, g i ^ p.toReal) ^ (1 / p.toReal)
 
+/-- The norm `lpNorm` of a complex sequence is the norm `lpE` of its moduli. -/
 theorem lpNorm_eq_lpE {ι : Type*} (p : ℝ≥0∞) (c : ι → ℂ) :
     lpNorm p c = lpE p fun i ↦ ‖c i‖ₑ := by
   rfl
@@ -73,21 +74,25 @@ theorem measurable_sup1 (Θ : E → ℝ≥0∞) : Measurable (sup1 Θ) := by
 
 omit [NormedSpace ℝ E] [FiniteDimensional ℝ E] [MeasureSpace E] [BorelSpace E]
     [(volume : Measure E).IsAddHaarMeasure] in
+/-- A function is bounded by its local supremum. -/
 theorem le_sup1 (Θ : E → ℝ≥0∞) (x : E) : Θ x ≤ sup1 Θ x :=
   le_iSup₂ (f := fun y (_ : y ∈ ball x 1) ↦ Θ y) x (mem_ball_self one_pos)
 
 omit [NormedSpace ℝ E] [FiniteDimensional ℝ E] [BorelSpace E]
     [(volume : Measure E).IsAddHaarMeasure] in
+/-- The amalgam norm is the integral of the local supremum. -/
 theorem amalgamNorm_eq (Θ : E → ℝ≥0∞) : amalgamNorm Θ = ∫⁻ x, sup1 Θ x := by
   rfl
 
 omit [NormedSpace ℝ E] [FiniteDimensional ℝ E] [BorelSpace E]
     [(volume : Measure E).IsAddHaarMeasure] in
+/-- The amalgam norm is monotone. -/
 theorem amalgamNorm_mono {Θ Θ' : E → ℝ≥0∞} (h : ∀ x, Θ x ≤ Θ' x) :
     amalgamNorm Θ ≤ amalgamNorm Θ' :=
   lintegral_mono fun _ ↦ iSup₂_mono fun y _ ↦ h y
 
 omit [NormedSpace ℝ E] [FiniteDimensional ℝ E] [(volume : Measure E).IsAddHaarMeasure] in
+/-- The triangle inequality for the amalgam norm. -/
 theorem amalgamNorm_add_le (Θ Θ' : E → ℝ≥0∞) :
     amalgamNorm (fun x ↦ Θ x + Θ' x) ≤ amalgamNorm Θ + amalgamNorm Θ' := by
   simp only [amalgamNorm_eq]
@@ -96,6 +101,7 @@ theorem amalgamNorm_add_le (Θ Θ' : E → ℝ≥0∞) :
     add_le_add (le_sup1_of_mem_ball Θ hy) (le_sup1_of_mem_ball Θ' hy)
 
 omit [NormedSpace ℝ E] [FiniteDimensional ℝ E] [(volume : Measure E).IsAddHaarMeasure] in
+/-- The amalgam norm is homogeneous. -/
 theorem amalgamNorm_const_mul (a : ℝ≥0∞) (Θ : E → ℝ≥0∞) :
     amalgamNorm (fun x ↦ a * Θ x) = a * amalgamNorm Θ := by
   have h : sup1 (fun x ↦ a * Θ x) = fun x ↦ a * sup1 Θ x := by
@@ -103,6 +109,7 @@ theorem amalgamNorm_const_mul (a : ℝ≥0∞) (Θ : E → ℝ≥0∞) :
     simp only [sup1, ENNReal.mul_iSup]
   rw [amalgamNorm_eq, amalgamNorm_eq, h, lintegral_const_mul a (measurable_sup1 Θ)]
 
+/-- The amalgam norm is invariant under the reflection `x ↦ -x`. -/
 theorem amalgamNorm_comp_neg (Θ : E → ℝ≥0∞) : amalgamNorm (fun x ↦ Θ (-x)) = amalgamNorm Θ := by
   have h : sup1 (fun x ↦ Θ (-x)) = fun x ↦ sup1 Θ (-x) := by
     funext x
@@ -184,6 +191,38 @@ omit [NormedSpace ℝ E] [FiniteDimensional ℝ E] [BorelSpace E]
 theorem lintegral_le_amalgamNorm (Θ : E → ℝ≥0∞) : ∫⁻ x, Θ x ≤ amalgamNorm Θ :=
   lintegral_mono (le_sup1 Θ)
 
+omit [NormedSpace ℝ E] [FiniteDimensional ℝ E] [(volume : Measure E).IsAddHaarMeasure] in
+/-- The integral of a function of finite integral outside a large ball tends to zero. -/
+theorem tendsto_setLIntegral_norm_gt {g : E → ℝ≥0∞} (hg : Measurable g) (hfin : ∫⁻ u, g u ≠ ∞) :
+    Tendsto (fun ρ : ℝ ↦ ∫⁻ u in {u : E | ρ < ‖u‖}, g u) atTop (𝓝 0) := by
+  have hm : ∀ ρ : ℝ, MeasurableSet {u : E | ρ < ‖u‖} := fun ρ ↦
+    measurableSet_lt measurable_const measurable_norm
+  simp_rw [← lintegral_indicator (hm _)]
+  rw [← lintegral_zero (α := E) (μ := volume)]
+  refine tendsto_lintegral_filter_of_dominated_convergence g
+    (Eventually.of_forall fun ρ ↦ hg.indicator (hm ρ))
+    (Eventually.of_forall fun ρ ↦ ae_of_all _ (indicator_le_self _ _)) hfin
+    (ae_of_all _ fun u ↦ tendsto_const_nhds.congr' ?_)
+  filter_upwards [eventually_ge_atTop ‖u‖] with ρ hρ
+  exact (indicator_of_notMem (s := {u : E | ρ < ‖u‖}) (not_lt.2 hρ) g).symm
+
+/-- The indicator of a ball around the origin is an envelope. -/
+theorem amalgamNorm_indicator_one_ball_lt_top (r : ℝ) :
+    amalgamNorm ((ball (0 : E) r).indicator 1) < ∞ := by
+  have h : ∀ x : E, sup1 ((ball (0 : E) r).indicator 1) x ≤
+      (ball (0 : E) (r + 1)).indicator 1 x := by
+    refine fun x ↦ iSup₂_le fun y hy ↦ ?_
+    by_cases h : y ∈ ball (0 : E) r
+    swap
+    · simp [h]
+    have hx : x ∈ ball (0 : E) (r + 1) := by
+      rw [mem_ball] at hy h ⊢
+      linarith [dist_triangle x y 0, dist_comm x y]
+    simp [h, hx]
+  refine (lintegral_mono h).trans_lt ?_
+  rw [lintegral_indicator_one measurableSet_ball]
+  exact measure_ball_lt_top
+
 omit [MeasureSpace E] [BorelSpace E] [(volume : Measure E).IsAddHaarMeasure] in
 /-- The balls of radius `R` contain a bounded number of points. -/
 theorem IsRelSep.exists_encard_le (N : ℕ) (R : ℝ) :
@@ -211,6 +250,7 @@ theorem IsRelSep.exists_encard_le (N : ℕ) (R : ℝ) :
   exact (encard_le_encard hsub).trans (hunion t)
 
 omit [MeasureSpace E] [BorelSpace E] [(volume : Measure E).IsAddHaarMeasure] in
+/-- A relatively separated family has a countable index type. -/
 theorem IsRelSep.countable {J : Type*} {N : ℕ} {y : J → E} (hy : IsRelSep N y) : Countable J := by
   obtain ⟨t, ht⟩ : ∃ t : ℕ → ℕ, ∀ m : ℕ, (y ⁻¹' ball (0 : E) m).encard ≤ t m := by
     choose t ht using fun m : ℕ ↦ IsRelSep.exists_encard_le (E := E) N m
@@ -224,6 +264,7 @@ theorem IsRelSep.countable {J : Type*} {N : ℕ} {y : J → E} (hy : IsRelSep N 
 
 omit [NormedSpace ℝ E] [FiniteDimensional ℝ E] [MeasureSpace E] [BorelSpace E]
     [(volume : Measure E).IsAddHaarMeasure] in
+/-- A set is relatively separated iff its inclusion is a relatively separated family. -/
 theorem isRelativelySeparated_iff {Λ : Set E} :
     IsRelativelySeparated Λ ↔ ∃ N : ℕ, IsRelSep N ((↑) : Λ → E) := by
   have h : ∀ z : E, (Λ ∩ ball z 1).encard = (((↑) : Λ → E) ⁻¹' ball z 1).encard := fun z ↦ by

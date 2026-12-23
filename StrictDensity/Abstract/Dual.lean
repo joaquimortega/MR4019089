@@ -251,26 +251,6 @@ private theorem adjoint_analysis_unitVec {J : Type u} [DecidableEq J] {H : Type 
   refine ext_inner_right ℂ fun f ↦ ?_
   rw [ContinuousLinearMap.adjoint_inner_left, inner_unitVec, hT]
 
-/-- The envelope of the indicator of the unit ball. -/
-private theorem amalgamNorm_indicator_ball_lt_top :
-    amalgamNorm ((ball (0 : E) 1).indicator fun _ ↦ (1 : ℝ≥0∞)) < ∞ := by
-  have h : ∀ x : E, sup1 ((ball (0 : E) 1).indicator fun _ ↦ (1 : ℝ≥0∞)) x ≤
-      (ball (0 : E) 2).indicator (fun _ ↦ (1 : ℝ≥0∞)) x := by
-    refine fun x ↦ iSup₂_le fun w hw ↦ ?_
-    by_cases hw0 : w ∈ ball (0 : E) 1
-    swap
-    · simp [hw0]
-    have hx : x ∈ ball (0 : E) 2 := by
-      rw [mem_ball] at hw hw0 ⊢
-      calc dist x 0 ≤ dist x w + dist w 0 := dist_triangle _ _ _
-        _ < 1 + 1 := add_lt_add (by rwa [dist_comm]) hw0
-        _ = 2 := by norm_num
-    rw [indicator_of_mem hw0, indicator_of_mem hx]
-  rw [amalgamNorm_eq]
-  refine (lintegral_mono h).trans_lt ?_
-  rw [lintegral_indicator_const measurableSet_ball, one_mul]
-  exact measure_ball_lt_top
-
 /-- The average of the resolvents `(1 - ζ^k X)⁻¹` over the `n`-th roots of unity is the inverse of
 `1 - X ^ n`. -/
 private theorem average_roots_mul {A : Type*} [Ring A] [Algebra ℂ A] (X : A) {n : ℕ} (hn : n ≠ 0)
@@ -312,6 +292,226 @@ private theorem average_roots_mul {A : Type*} [Ring A] [Algebra ℂ A] (X : A) {
     simp only [h]
     rw [hsum, inv_smul_smul₀ hn']
 
+/-- If `A` maps into the subspace `U`, vanishes on `Uᗮ` and at least doubles the norms on `U`,
+then `1 - ω A` does not decrease norms for `‖ω‖ = 1`. -/
+private theorem norm_le_norm_one_sub_smul_apply {X : Type*} [NormedAddCommGroup X]
+    [InnerProductSpace ℂ X] (U : Submodule ℂ X) [U.HasOrthogonalProjection] (A : X →L[ℂ] X)
+    (hAU : ∀ c, A c ∈ U) (hA0 : ∀ v ∈ Uᗮ, A v = 0) (hAlow : ∀ u ∈ U, 2 * ‖u‖ ≤ ‖A u‖)
+    {ω : ℂ} (hω : ‖ω‖ = 1) (c : X) : ‖c‖ ≤ ‖(1 - ω • A) c‖ := by
+  set u := U.starProjection c
+  set w := c - u with hw
+  have huU : u ∈ U := U.starProjection_apply_mem c
+  have hwU : w ∈ Uᗮ := U.sub_starProjection_mem_orthogonal c
+  have hc : c = u + w := by rw [hw]; abel
+  have h1 : (1 - ω • A) c = (u - ω • A u) + w := by
+    rw [hc]
+    change (u + w) - ω • A (u + w) = _
+    rw [map_add, hA0 w hwU, add_zero]
+    abel
+  have h2 : u - ω • A u ∈ U := U.sub_mem huU (U.smul_mem _ (hAU u))
+  have h3 : ‖u‖ ≤ ‖u - ω • A u‖ := by
+    have h4 := norm_sub_norm_le (ω • A u) u
+    rw [norm_smul, hω, one_mul, norm_sub_rev] at h4
+    linarith [hAlow u huU]
+  have h5 := norm_add_sq_eq_norm_sq_add_norm_sq_of_inner_eq_zero (𝕜 := ℂ) _ _ (hwU u huU)
+  have h6 := norm_add_sq_eq_norm_sq_add_norm_sq_of_inner_eq_zero (𝕜 := ℂ) _ _ (hwU _ h2)
+  rw [← h1] at h6
+  rw [← hc] at h5
+  refine le_of_sq_le_sq ?_ (norm_nonneg _)
+  nlinarith [norm_nonneg u]
+
+/-- Under the hypotheses of `norm_le_norm_one_sub_smul_apply`, the averages of the resolvents over
+the roots of unity converge strongly to `1` minus the orthogonal projection onto `U`. -/
+private theorem tendsto_average_resolvent {X : Type*} [NormedAddCommGroup X]
+    [InnerProductSpace ℂ X] (U : Submodule ℂ X) [U.HasOrthogonalProjection] (A : X →L[ℂ] X)
+    (hAU : ∀ c, A c ∈ U) (hA0 : ∀ v ∈ Uᗮ, A v = 0) (hAlow : ∀ u ∈ U, 2 * ‖u‖ ≤ ‖A u‖)
+    (hunit : ∀ ω : ℂ, ‖ω‖ = 1 → IsUnit (1 - ω • A)) (e : X) :
+    Tendsto (fun n : ℕ ↦ ((n : ℂ)⁻¹ • ∑ k ∈ Finset.range n,
+      Ring.inverse (1 - Complex.exp (2 * Real.pi * Complex.I / n) ^ k • A)) e)
+      atTop (𝓝 (e - U.starProjection e)) := by
+  set v := e - U.starProjection e with hv
+  set u := U.starProjection e
+  have huU : u ∈ U := U.starProjection_apply_mem e
+  have hvU : v ∈ Uᗮ := U.sub_starProjection_mem_orthogonal e
+  set ζ : ℕ → ℂ := fun n ↦ Complex.exp (2 * Real.pi * Complex.I / n)
+  set Q : ℕ → X →L[ℂ] X := fun n ↦
+    (n : ℂ)⁻¹ • ∑ k ∈ Finset.range n, Ring.inverse (1 - ζ n ^ k • A)
+  have hQn : ∀ n ≠ 0, ‖Q n e - v‖ ≤ ‖u‖ / (2 ^ n - 1) := by
+    intro n hn
+    have hζ : IsPrimitiveRoot (ζ n) n := Complex.isPrimitiveRoot_exp n hn
+    have hζk : ∀ k, ‖ζ n ^ k‖ = 1 := fun k ↦ by rw [norm_pow, hζ.norm'_eq_one hn, one_pow]
+    have havg := average_roots_mul A hn hζ fun k ↦ hunit _ (hζk k)
+    have hXv : (A ^ n) v = 0 := by
+      obtain ⟨n', rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn
+      rw [pow_succ]
+      change (A ^ n') (A v) = 0
+      rw [hA0 v hvU, map_zero]
+    have hQv : Q n v = v := by
+      have h := DFunLike.congr_fun havg.1 v
+      change Q n (v - (A ^ n) v) = v at h
+      rwa [hXv, sub_zero] at h
+    set w := Q n u
+    have h1 : w - (A ^ n) w = u := DFunLike.congr_fun havg.2 u
+    have hXnU : ∀ c, (A ^ n) c ∈ U := fun c ↦ by
+      obtain ⟨n', rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn
+      rw [pow_succ']
+      exact hAU _
+    have hwU : w ∈ U := by
+      have : w = u + (A ^ n) w := by rw [← h1]; abel
+      rw [this]
+      exact U.add_mem huU (hXnU w)
+    have hgrow : ∀ (l : ℕ), ∀ c ∈ U, 2 ^ l * ‖c‖ ≤ ‖(A ^ l) c‖ := by
+      intro l
+      induction l with
+      | zero => intro c _; simp
+      | succ l ih =>
+        intro c hc
+        rw [pow_succ A]
+        change _ ≤ ‖(A ^ l) (A c)‖
+        refine le_trans ?_ (ih _ (hAU c))
+        rw [pow_succ, mul_assoc]
+        exact mul_le_mul_of_nonneg_left (hAlow c hc) (by positivity)
+    have h2 : (1 : ℝ) < 2 ^ n := one_lt_pow₀ one_lt_two hn
+    have h3 : (2 ^ n - 1) * ‖w‖ ≤ ‖u‖ := by
+      have h4 := norm_sub_norm_le ((A ^ n) w) w
+      rw [norm_sub_rev, h1] at h4
+      linarith [hgrow n w hwU]
+    have h5 : Q n e - v = w := by
+      have : e = u + v := by rw [hv]; abel
+      rw [this, map_add, hQv, add_sub_cancel_right]
+    rw [h5, le_div_iff₀ (sub_pos.2 h2), mul_comm]
+    exact h3
+  change Tendsto (fun n ↦ Q n e) atTop (𝓝 v)
+  rw [tendsto_iff_norm_sub_tendsto_zero]
+  have h0 : Tendsto (fun n : ℕ ↦ ‖u‖ / (2 ^ n - 1)) atTop (𝓝 0) := by
+    have h1 : Tendsto (fun n : ℕ ↦ (2 : ℝ) ^ n + (-1)) atTop atTop :=
+      tendsto_atTop_add_const_right _ _ (tendsto_pow_atTop_atTop_of_one_lt one_lt_two)
+    simp only [← sub_eq_add_neg] at h1
+    exact tendsto_const_nhds.div_atTop h1
+  refine squeeze_zero' (Eventually.of_forall fun _ ↦ norm_nonneg _) ?_ h0
+  filter_upwards [eventually_ne_atTop 0] with n hn using hQn n hn
+
+/-- For `T` bounded below, `T T†` maps into the range of `T`, vanishes on its orthogonal
+complement and is bounded below on it. -/
+private theorem analysis_range_properties {H X : Type*} [NormedAddCommGroup H]
+    [InnerProductSpace ℂ H] [CompleteSpace H] [NormedAddCommGroup X] [InnerProductSpace ℂ X]
+    [CompleteSpace X] (T : H →L[ℂ] X) {a : ℝ} (ha : 0 < a)
+    (hTlow : ∀ f : H, a * ‖f‖ ^ 2 ≤ ‖T f‖ ^ 2) :
+    IsClosed (T.range : Set X) ∧ Function.Injective T ∧
+      (∀ w ∈ T.rangeᗮ, (T ∘L T.adjoint) w = 0) ∧
+      ∀ u ∈ T.range, a * ‖u‖ ≤ ‖(T ∘L T.adjoint) u‖ := by
+  have hsa : 0 < √a := Real.sqrt_pos.2 ha
+  have hTlow' : ∀ f : H, √a * ‖f‖ ≤ ‖T f‖ := by
+    intro f
+    refine le_of_sq_le_sq ?_ (norm_nonneg _)
+    rw [mul_pow, Real.sq_sqrt ha.le]
+    exact hTlow f
+  have hanti : AntilipschitzWith (√a).toNNReal⁻¹ T := by
+    refine T.antilipschitz_of_bound fun f ↦ ?_
+    rw [NNReal.coe_inv, Real.coe_toNNReal _ hsa.le, inv_mul_eq_div, le_div_iff₀ hsa, mul_comm]
+    exact hTlow' f
+  refine ⟨?_, hanti.injective, fun w hw ↦ ?_, ?_⟩
+  · rw [LinearMap.coe_range]
+    exact hanti.isClosed_range T.uniformContinuous
+  · rw [ContinuousLinearMap.orthogonal_range] at hw
+    have h0 : T.adjoint w = 0 := hw
+    change T (T.adjoint w) = 0
+    rw [h0, map_zero]
+  rintro _ ⟨f, rfl⟩
+  change a * ‖T f‖ ≤ ‖T (T.adjoint (T f))‖
+  set x := T f with hx
+  have h1 : ‖x‖ ^ 2 ≤ ‖T.adjoint x‖ * ‖f‖ := by
+    have h : inner ℂ (T.adjoint x) f = inner ℂ x x := by
+      rw [ContinuousLinearMap.adjoint_inner_left, ← hx]
+    rw [← inner_self_eq_norm_sq (𝕜 := ℂ), ← h]
+    exact (RCLike.re_le_norm _).trans (norm_inner_le_norm _ _)
+  have h2 : √a * ‖x‖ ≤ ‖T.adjoint x‖ := by
+    rcases (norm_nonneg x).eq_or_lt with h0 | h0
+    · rw [← h0, mul_zero]; exact norm_nonneg _
+    refine le_of_mul_le_mul_right ?_ h0
+    calc √a * ‖x‖ * ‖x‖ = √a * ‖x‖ ^ 2 := by ring
+      _ ≤ √a * (‖T.adjoint x‖ * ‖f‖) := mul_le_mul_of_nonneg_left h1 hsa.le
+      _ = ‖T.adjoint x‖ * (√a * ‖f‖) := by ring
+      _ ≤ ‖T.adjoint x‖ * ‖x‖ := mul_le_mul_of_nonneg_left (hTlow' f) (norm_nonneg _)
+  calc a * ‖x‖ = √a * (√a * ‖x‖) := by rw [← mul_assoc, Real.mul_self_sqrt ha.le]
+    _ ≤ √a * ‖T.adjoint x‖ := mul_le_mul_of_nonneg_left h2 hsa.le
+    _ ≤ ‖T (T.adjoint x)‖ := hTlow' _
+
+/-- If `S` maps into `U`, vanishes on `Uᗮ` and is bounded below by `a` on `U`, then `S + (1 - P)`,
+with `P` the orthogonal projection onto `U`, is bounded below by `min a 1`. -/
+private theorem min_mul_norm_le_add_one_sub_starProjection {X : Type*} [NormedAddCommGroup X]
+    [InnerProductSpace ℂ X] (U : Submodule ℂ X) [U.HasOrthogonalProjection] (S : X →L[ℂ] X)
+    {a : ℝ} (ha : 0 < a) (hSU : ∀ c, S c ∈ U) (hS0 : ∀ v ∈ Uᗮ, S v = 0)
+    (hSlow : ∀ u ∈ U, a * ‖u‖ ≤ ‖S u‖) (c : X) :
+    min a 1 * ‖c‖ ≤ ‖(S + (1 - U.starProjection)) c‖ := by
+  set P := U.starProjection
+  set m : ℝ := min a 1
+  have hm0 : 0 < m := lt_min ha one_pos
+  have hPmem : ∀ c, P c ∈ U := U.starProjection_apply_mem
+  have hPorth : ∀ c, c - P c ∈ Uᗮ := U.sub_starProjection_mem_orthogonal
+  have hSP : S (P c) = S c := by
+    have h := hS0 _ (hPorth c)
+    rw [map_sub, sub_eq_zero] at h
+    exact h.symm
+  have h1 := norm_add_sq_eq_norm_sq_add_norm_sq_of_inner_eq_zero (𝕜 := ℂ) _ _
+    (hPorth c _ (hSU c))
+  have h2 := norm_add_sq_eq_norm_sq_add_norm_sq_of_inner_eq_zero (𝕜 := ℂ) _ _
+    (hPorth c _ (hPmem c))
+  rw [add_sub_cancel] at h2
+  change _ ≤ ‖S c + (c - P c)‖
+  have h3 : m * ‖P c‖ ≤ ‖S c‖ := by
+    rw [← hSP]
+    exact (mul_le_mul_of_nonneg_right (min_le_left _ _) (norm_nonneg _)).trans
+      (hSlow _ (hPmem c))
+  have h4 : m * ‖c - P c‖ ≤ ‖c - P c‖ :=
+    mul_le_of_le_one_left (norm_nonneg _) (min_le_right _ _)
+  refine le_of_sq_le_sq ?_ (norm_nonneg _)
+  have h5 := pow_le_pow_left₀ (mul_nonneg hm0.le (norm_nonneg _)) h3 2
+  have h6 := pow_le_pow_left₀ (mul_nonneg hm0.le (norm_nonneg _)) h4 2
+  have h7 : (m * ‖c‖) ^ 2 = (m * ‖P c‖) ^ 2 + (m * ‖c - P c‖) ^ 2 := by
+    rw [mul_pow, mul_pow, mul_pow, ← mul_add, sq ‖c‖, h2]
+    ring
+  rw [h7, sq ‖S c + (c - P c)‖, h1, ← sq, ← sq]
+  exact add_le_add h5 h6
+
+/-- The pseudo-inverse `(S + (1 - P))⁻¹ - (1 - P)` of a selfadjoint `S` that maps into `U` and
+vanishes on `Uᗮ`: it is selfadjoint and its products with `S` are the projection `P` onto `U`. -/
+private theorem pseudoInverse_properties {X : Type*} [NormedAddCommGroup X]
+    [InnerProductSpace ℂ X] [CompleteSpace X] (U : Submodule ℂ X) [U.HasOrthogonalProjection]
+    {S : X →L[ℂ] X} (hS : IsSelfAdjoint S) (hSU : ∀ c, S c ∈ U) (hS0 : ∀ v ∈ Uᗮ, S v = 0)
+    (hunit : IsUnit (S + (1 - U.starProjection))) :
+    IsSelfAdjoint (Ring.inverse (S + (1 - U.starProjection)) - (1 - U.starProjection)) ∧
+      (∀ c, (Ring.inverse (S + (1 - U.starProjection)) - (1 - U.starProjection)) (S c) =
+        U.starProjection c) ∧
+      ∀ c, S ((Ring.inverse (S + (1 - U.starProjection)) - (1 - U.starProjection)) c) =
+        U.starProjection c := by
+  set P := U.starProjection
+  set M : X →L[ℂ] X := S + (1 - P)
+  set R := Ring.inverse M
+  have hPmem : ∀ c, P c ∈ U := U.starProjection_apply_mem
+  have hPorth : ∀ c, c - P c ∈ Uᗮ := U.sub_starProjection_mem_orthogonal
+  have hPfix : ∀ c ∈ U, P c = c := fun c hc ↦ U.starProjection_eq_self_iff.2 hc
+  have hPzero : ∀ c ∈ Uᗮ, P c = 0 := fun c hc ↦ (U.starProjection_apply_eq_zero_iff).2 hc
+  have hPsa : IsSelfAdjoint P := isSelfAdjoint_starProjection U
+  have hMsa : IsSelfAdjoint M := hS.add ((IsSelfAdjoint.one _).sub hPsa)
+  have hMapp : ∀ c, M c = S c + (c - P c) := fun c ↦ rfl
+  have hMR : ∀ c, M (R c) = c := fun c ↦
+    DFunLike.congr_fun (Ring.mul_inverse_cancel M hunit) c
+  have hRM : ∀ c, R (M c) = c := fun c ↦
+    DFunLike.congr_fun (Ring.inverse_mul_cancel M hunit) c
+  have hSP : ∀ c, S (P c) = S c := fun c ↦ by
+    have h := hS0 _ (hPorth c)
+    rw [map_sub, sub_eq_zero] at h
+    exact h.symm
+  have hBapp : ∀ c, (R - (1 - P)) c = R c - (c - P c) := fun c ↦ rfl
+  refine ⟨hMsa.ringInverse.sub ((IsSelfAdjoint.one _).sub hPsa), fun c ↦ ?_, fun c ↦ ?_⟩
+  · have h : M (P c) = S c := by rw [hMapp, hSP, hPfix _ (hPmem c), sub_self, add_zero]
+    rw [hBapp, hPfix _ (hSU c), sub_self, sub_zero, ← h, hRM]
+  · have h : P c = S (R c) := by
+      conv_lhs => rw [← hMR c, hMapp]
+      rw [map_add, hPfix _ (hSU _), hPzero _ (hPorth _), add_zero]
+    rw [hBapp, map_sub, hS0 _ (hPorth c), sub_zero, h]
+
 /-- If a selfadjoint operator of `ℓ²(J)` with a localized matrix vanishes on the orthogonal
 complement of a closed subspace `U`, maps into `U` and is bounded below on `U`, then the matrix of
 the orthogonal projection onto `Uᗮ` is localized. -/
@@ -328,7 +528,7 @@ private theorem exists_envelope_orthogonal {Θ : E → ℝ≥0∞} (hΘ : amalga
     ENNReal.ofReal (2 / a) * Θ x
   have hΘ₁ : amalgamNorm Θ₁ < ∞ := by
     refine (amalgamNorm_add_le _ _).trans_lt (ENNReal.add_lt_top.2
-      ⟨amalgamNorm_indicator_ball_lt_top, ?_⟩)
+      ⟨amalgamNorm_indicator_one_ball_lt_top 1, ?_⟩)
     rw [amalgamNorm_const_mul]
     exact ENNReal.mul_lt_top ENNReal.ofReal_lt_top hΘ
   obtain ⟨W, hW, hinv⟩ := exists_envelope_of_inverse.{u} hΘ₁ N 1
@@ -342,31 +542,8 @@ private theorem exists_envelope_orthogonal {Θ : E → ℝ≥0∞} (hΘ : amalga
     rw [hXapp, norm_smul, Complex.norm_real, Real.norm_of_nonneg h2a]
     calc 2 * ‖u‖ = 2 / a * (a * ‖u‖) := by field_simp
       _ ≤ 2 / a * ‖S u‖ := mul_le_mul_of_nonneg_left (hSlow u hu) h2a
-  have hlow : ∀ ω : ℂ, ‖ω‖ = 1 → ∀ c, ‖c‖ ≤ ‖(1 - ω • X) c‖ := by
-    intro ω hω c
-    set u := U.starProjection c
-    set w := c - u with hw
-    have huU : u ∈ U := U.starProjection_apply_mem c
-    have hwU : w ∈ Uᗮ := U.sub_starProjection_mem_orthogonal c
-    have hc : c = u + w := by rw [hw]; abel
-    have h1 : (1 - ω • X) c = (u - ω • X u) + w := by
-      rw [hc]
-      change (u + w) - ω • X (u + w) = _
-      rw [map_add, hX0 w hwU, add_zero]
-      abel
-    have h2 : u - ω • X u ∈ U := U.sub_mem huU (U.smul_mem _ (hXU u))
-    have h3 : ‖u‖ ≤ ‖u - ω • X u‖ := by
-      have h4 := norm_sub_norm_le (ω • X u) u
-      rw [norm_smul, hω, one_mul, norm_sub_rev] at h4
-      linarith [hXlow u huU]
-    have h5 := norm_add_sq_eq_norm_sq_add_norm_sq_of_inner_eq_zero (𝕜 := ℂ) _ _
-      (hwU u huU)
-    have h6 := norm_add_sq_eq_norm_sq_add_norm_sq_of_inner_eq_zero (𝕜 := ℂ) _ _
-      (hwU _ h2)
-    rw [← h1] at h6
-    rw [← hc] at h5
-    refine le_of_sq_le_sq ?_ (norm_nonneg _)
-    nlinarith [norm_nonneg u]
+  have hlow : ∀ ω : ℂ, ‖ω‖ = 1 → ∀ c, ‖c‖ ≤ ‖(1 - ω • X) c‖ := fun ω hω c ↦
+    norm_le_norm_one_sub_smul_apply U X hXU hX0 hXlow hω c
   have hXsa : IsSelfAdjoint X :=
     IsSelfAdjoint.smul (show conj ((2 / a : ℝ) : ℂ) = ((2 / a : ℝ) : ℂ) from Complex.conj_ofReal _)
       hS
@@ -398,93 +575,29 @@ private theorem exists_envelope_orthogonal {Θ : E → ℝ≥0∞} (hΘ : amalga
     refine hinv y hy (1 - ω • X) (hmat ω hω) (fun c ↦ by simpa using hlow ω hω c) _ m ?_ j
     have h := Ring.mul_inverse_cancel _ (hunit ω hω)
     exact DFunLike.congr_fun h (unitVec m)
-  set P := U.starProjection
-  set em : lp (fun _ : J ↦ ℂ) 2 := unitVec m
-  set v := em - P em with hv
-  set u := P em
-  have huU : u ∈ U := U.starProjection_apply_mem em
-  have hvU : v ∈ Uᗮ := U.sub_starProjection_mem_orthogonal em
-  set ζ : ℕ → ℂ := fun n ↦ Complex.exp (2 * Real.pi * Complex.I / n)
-  set Q : ℕ → lp (fun _ : J ↦ ℂ) 2 →L[ℂ] lp (fun _ : J ↦ ℂ) 2 := fun n ↦
-    (n : ℂ)⁻¹ • ∑ k ∈ Finset.range n, Ring.inverse (1 - ζ n ^ k • X) with hQ
-  have hQn : ∀ n ≠ 0, ‖Q n em j‖ₑ ≤ W (y m - y j) ∧
-      ‖Q n em - v‖ ≤ ‖u‖ / (2 ^ n - 1) := by
-    intro n hn
-    have hζ : IsPrimitiveRoot (ζ n) n := Complex.isPrimitiveRoot_exp n hn
-    have hζk : ∀ k, ‖ζ n ^ k‖ = 1 := fun k ↦ by rw [norm_pow, hζ.norm'_eq_one hn, one_pow]
-    have havg := average_roots_mul X hn hζ fun k ↦ hunit _ (hζk k)
-    refine ⟨?_, ?_⟩
-    · have h : Q n em j = (n : ℂ)⁻¹ *
-          ∑ k ∈ Finset.range n, Ring.inverse (1 - ζ n ^ k • X) em j := by
-        simp only [hQ, smul_apply, sum_apply, lp.coeFn_smul,
-          lp.coeFn_sum, Pi.smul_apply, Finset.sum_apply, smul_eq_mul]
-      have hn0 : (n : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.2 hn
-      rw [h, eNorm_mul, eNorm_inv (Nat.cast_ne_zero.2 hn),
-        show ‖(n : ℂ)‖ₑ = n by
-          rw [← ofReal_norm, Complex.norm_natCast, ENNReal.ofReal_natCast]]
-      calc (n : ℝ≥0∞)⁻¹ * ‖∑ k ∈ Finset.range n, Ring.inverse (1 - ζ n ^ k • X) em j‖ₑ
-          ≤ (n : ℝ≥0∞)⁻¹ * (n * W (y m - y j)) := by
-            refine mul_le_mul_right ((eNorm_sum_le _ _).trans ?_) _
-            refine (Finset.sum_le_sum fun k _ ↦ hres _ (hζk k)).trans ?_
-            rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
-        _ = W (y m - y j) := by
-            rw [← mul_assoc, ENNReal.inv_mul_cancel hn0 (ENNReal.natCast_ne_top n), one_mul]
-    · have hXv : (X ^ n) v = 0 := by
-        obtain ⟨n', rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn
-        rw [pow_succ]
-        change (X ^ n') (X v) = 0
-        rw [hX0 v hvU, map_zero]
-      have hQv : Q n v = v := by
-        have h := DFunLike.congr_fun havg.1 v
-        change Q n (v - (X ^ n) v) = v at h
-        rwa [hXv, sub_zero] at h
-      set w := Q n u
-      have h1 : w - (X ^ n) w = u := DFunLike.congr_fun havg.2 u
-      have hXnU : ∀ c, (X ^ n) c ∈ U := fun c ↦ by
-        obtain ⟨n', rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn
-        rw [pow_succ']
-        exact hXU _
-      have hwU : w ∈ U := by
-        have : w = u + (X ^ n) w := by rw [← h1]; abel
-        rw [this]
-        exact U.add_mem huU (hXnU w)
-      have hgrow : ∀ (l : ℕ), ∀ c ∈ U, 2 ^ l * ‖c‖ ≤ ‖(X ^ l) c‖ := by
-        intro l
-        induction l with
-        | zero => intro c _; simp
-        | succ l ih =>
-          intro c hc
-          rw [pow_succ X]
-          change _ ≤ ‖(X ^ l) (X c)‖
-          refine le_trans ?_ (ih _ (hXU c))
-          rw [pow_succ, mul_assoc]
-          exact mul_le_mul_of_nonneg_left (hXlow c hc) (by positivity)
-      have h2 : (1 : ℝ) < 2 ^ n := one_lt_pow₀ one_lt_two hn
-      have h3 : (2 ^ n - 1) * ‖w‖ ≤ ‖u‖ := by
-        have h4 := norm_sub_norm_le ((X ^ n) w) w
-        rw [norm_sub_rev, h1] at h4
-        linarith [hgrow n w hwU]
-      have h5 : Q n em - v = w := by
-        have : em = u + v := by rw [hv]; abel
-        rw [this, map_add, hQv, add_sub_cancel_right]
-      rw [h5, le_div_iff₀ (sub_pos.2 h2), mul_comm]
-      exact h3
-  have hlim : Tendsto (fun n ↦ Q n em) atTop (𝓝 v) := by
-    rw [tendsto_iff_norm_sub_tendsto_zero]
-    have h0 : Tendsto (fun n : ℕ ↦ ‖u‖ / (2 ^ n - 1)) atTop (𝓝 0) := by
-      have h1 : Tendsto (fun n : ℕ ↦ (2 : ℝ) ^ n + (-1)) atTop atTop :=
-        tendsto_atTop_add_const_right _ _ (tendsto_pow_atTop_atTop_of_one_lt one_lt_two)
-      simp only [← sub_eq_add_neg] at h1
-      exact tendsto_const_nhds.div_atTop h1
-    refine squeeze_zero' (Eventually.of_forall fun _ ↦ norm_nonneg _) ?_ h0
-    filter_upwards [eventually_ne_atTop 0] with n hn using (hQn n hn).2
-  have hlimj : Tendsto (fun n ↦ ‖Q n em j‖ₑ) atTop (𝓝 ‖v j‖ₑ) := by
-    have h := ((innerSL ℂ (unitVec j)).continuous.tendsto v).comp hlim
-    simp only [Function.comp_def, innerSL_apply_apply, inner_unitVec] at h
-    exact h.eNorm
+  have hlim := tendsto_average_resolvent U X hXU hX0 hXlow hunit (unitVec m)
+  have hlimj := (((innerSL ℂ (unitVec j)).continuous.tendsto _).comp hlim).eNorm
+  simp only [Function.comp_def, innerSL_apply_apply, inner_unitVec] at hlimj
   refine le_of_tendsto hlimj ?_
-  filter_upwards [eventually_ne_atTop 0] with n hn using (hQn n hn).1
-
+  filter_upwards [eventually_ne_atTop 0] with n hn
+  have hζ := Complex.isPrimitiveRoot_exp n hn
+  have hn0 : (n : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.2 hn
+  set ζ := Complex.exp (2 * Real.pi * Complex.I / n)
+  have hζk : ∀ k, ‖ζ ^ k‖ = 1 := fun k ↦ by rw [norm_pow, hζ.norm'_eq_one hn, one_pow]
+  have h : (((n : ℂ)⁻¹ • ∑ k ∈ Finset.range n, Ring.inverse (1 - ζ ^ k • X)) (unitVec m) :
+      lp (fun _ : J ↦ ℂ) 2) j =
+      (n : ℂ)⁻¹ * ∑ k ∈ Finset.range n, Ring.inverse (1 - ζ ^ k • X) (unitVec m) j := by
+    simp only [smul_apply, sum_apply, lp.coeFn_smul, lp.coeFn_sum, Pi.smul_apply,
+      Finset.sum_apply, smul_eq_mul]
+  rw [h, eNorm_mul, eNorm_inv (Nat.cast_ne_zero.2 hn),
+    show ‖(n : ℂ)‖ₑ = n by rw [← ofReal_norm, Complex.norm_natCast, ENNReal.ofReal_natCast]]
+  calc (n : ℝ≥0∞)⁻¹ * ‖∑ k ∈ Finset.range n, Ring.inverse (1 - ζ ^ k • X) (unitVec m) j‖ₑ
+      ≤ (n : ℝ≥0∞)⁻¹ * (n * W (y m - y j)) := by
+        refine mul_le_mul_right ((eNorm_sum_le _ _).trans ?_) _
+        refine (Finset.sum_le_sum fun k _ ↦ hres _ (hζk k)).trans ?_
+        rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
+    _ = W (y m - y j) := by
+        rw [← mul_assoc, ENNReal.inv_mul_cancel hn0 (ENNReal.natCast_ne_top n), one_mul]
 
 /-- A bilinear series with a localized matrix converges absolutely on `ℓ²(J) × ℓ²(J)`. -/
 private theorem summable_bilinear {W : E → ℝ≥0∞} (hW : amalgamNorm W < ∞) (N : ℕ) {J : Type u}
@@ -566,106 +679,28 @@ theorem exists_localized_pseudoinverse {Θ : E → ℝ≥0∞} (hΘ : amalgamNor
     rw [tsum_enorm_sq, ← ofReal_norm, ← ENNReal.ofReal_pow (norm_nonneg _),
       ENNReal.ofReal_le_ofReal_iff (sq_nonneg _)] at h
     exact h
-  have hsa : 0 < √a := Real.sqrt_pos.2 ha
-  have hTlow' : ∀ f : H, √a * ‖f‖ ≤ ‖T f‖ := by
-    intro f
-    refine le_of_sq_le_sq ?_ (norm_nonneg _)
-    rw [mul_pow, Real.sq_sqrt ha.le]
-    exact hTlow f
-  have hanti : AntilipschitzWith (√a).toNNReal⁻¹ T := by
-    refine T.antilipschitz_of_bound fun f ↦ ?_
-    rw [NNReal.coe_inv, Real.coe_toNNReal _ hsa.le, inv_mul_eq_div, le_div_iff₀ hsa, mul_comm]
-    exact hTlow' f
-  set U : Submodule ℂ (lp (fun _ : J ↦ ℂ) 2) := T.range with hU
-  have hUclosed : IsClosed (U : Set (lp (fun _ : J ↦ ℂ) 2)) := by
-    rw [hU, LinearMap.coe_range]
-    exact hanti.isClosed_range T.uniformContinuous
+  obtain ⟨hUclosed, hTinj, hS0, hSlow⟩ := analysis_range_properties T ha hTlow
+  set U : Submodule ℂ (lp (fun _ : J ↦ ℂ) 2) := T.range
   have : CompleteSpace U := hUclosed.completeSpace_coe
   have hSU : ∀ c, S c ∈ U := fun c ↦ ⟨T.adjoint c, rfl⟩
-  have hS0 : ∀ w ∈ Uᗮ, S w = 0 := by
-    intro w hw
-    rw [hU, ContinuousLinearMap.orthogonal_range] at hw
-    have h0 : T.adjoint w = 0 := hw
-    change T (T.adjoint w) = 0
-    rw [h0, map_zero]
-  have hSlow : ∀ u ∈ U, a * ‖u‖ ≤ ‖S u‖ := by
-    rintro _ ⟨f, rfl⟩
-    change a * ‖T f‖ ≤ ‖T (T.adjoint (T f))‖
-    set x := T f with hx
-    have h1 : ‖x‖ ^ 2 ≤ ‖T.adjoint x‖ * ‖f‖ := by
-      have h : inner ℂ (T.adjoint x) f = inner ℂ x x := by
-        rw [ContinuousLinearMap.adjoint_inner_left, ← hx]
-      rw [← inner_self_eq_norm_sq (𝕜 := ℂ), ← h]
-      exact (RCLike.re_le_norm _).trans (norm_inner_le_norm _ _)
-    have h2 : √a * ‖x‖ ≤ ‖T.adjoint x‖ := by
-      rcases (norm_nonneg x).eq_or_lt with h0 | h0
-      · rw [← h0, mul_zero]; exact norm_nonneg _
-      refine le_of_mul_le_mul_right ?_ h0
-      calc √a * ‖x‖ * ‖x‖ = √a * ‖x‖ ^ 2 := by ring
-        _ ≤ √a * (‖T.adjoint x‖ * ‖f‖) := mul_le_mul_of_nonneg_left h1 hsa.le
-        _ = ‖T.adjoint x‖ * (√a * ‖f‖) := by ring
-        _ ≤ ‖T.adjoint x‖ * ‖x‖ := mul_le_mul_of_nonneg_left (hTlow' f) (norm_nonneg _)
-    calc a * ‖x‖ = √a * (√a * ‖x‖) := by rw [← mul_assoc, Real.mul_self_sqrt ha.le]
-      _ ≤ √a * ‖T.adjoint x‖ := mul_le_mul_of_nonneg_left h2 hsa.le
-      _ ≤ ‖T (T.adjoint x)‖ := hTlow' _
   set P := U.starProjection
   have hQ := horth y hy S U hSsa hSU hS0 hSlow fun i j ↦ by rw [hSmat]; exact hk i j
-  have hPmem : ∀ c, P c ∈ U := U.starProjection_apply_mem
-  have hPorth : ∀ c, c - P c ∈ Uᗮ := U.sub_starProjection_mem_orthogonal
   have hPfix : ∀ c ∈ U, P c = c := fun c hc ↦ U.starProjection_eq_self_iff.2 hc
-  have hPzero : ∀ c ∈ Uᗮ, P c = 0 := fun c hc ↦ (U.starProjection_apply_eq_zero_iff).2 hc
   -- `G + (1 - P)` is invertible with a localized inverse
-  set M : lp (fun _ : J ↦ ℂ) 2 →L[ℂ] lp (fun _ : J ↦ ℂ) 2 := S + (1 - P)
-  have hMapp : ∀ c, M c = S c + (c - P c) := fun c ↦ rfl
-  have hPsa : IsSelfAdjoint P := isSelfAdjoint_starProjection U
-  have hMsa : IsSelfAdjoint M := hSsa.add ((IsSelfAdjoint.one _).sub hPsa)
-  have hSP : ∀ c, S (P c) = S c := fun c ↦ by
-    have h := hS0 _ (hPorth c)
-    rw [map_sub, sub_eq_zero] at h
-    exact h.symm
-  have hMlow : ∀ c, m * ‖c‖ ≤ ‖M c‖ := by
-    intro c
-    have h1 := norm_add_sq_eq_norm_sq_add_norm_sq_of_inner_eq_zero (𝕜 := ℂ) _ _
-      (hPorth c _ (hSU c))
-    have h2 := norm_add_sq_eq_norm_sq_add_norm_sq_of_inner_eq_zero (𝕜 := ℂ) _ _
-      (hPorth c _ (hPmem c))
-    rw [add_sub_cancel] at h2
-    rw [← hMapp] at h1
-    have h3 : m * ‖P c‖ ≤ ‖S c‖ := by
-      rw [← hSP c]
-      exact (mul_le_mul_of_nonneg_right (min_le_left _ _) (norm_nonneg _)).trans
-        (hSlow _ (hPmem c))
-    have h4 : m * ‖c - P c‖ ≤ ‖c - P c‖ :=
-      mul_le_of_le_one_left (norm_nonneg _) (min_le_right _ _)
-    refine le_of_sq_le_sq ?_ (norm_nonneg _)
-    have h5 := pow_le_pow_left₀ (mul_nonneg hm0.le (norm_nonneg _)) h3 2
-    have h6 := pow_le_pow_left₀ (mul_nonneg hm0.le (norm_nonneg _)) h4 2
-    have h7 : (m * ‖c‖) ^ 2 = (m * ‖P c‖) ^ 2 + (m * ‖c - P c‖) ^ 2 := by
-      rw [mul_pow, mul_pow, mul_pow, ← mul_add, sq ‖c‖, h2]
-      ring
-    rw [h7, sq ‖M c‖, h1, ← sq, ← sq]
-    exact add_le_add h5 h6
-  have hMlow' : ∀ c, ‖c‖ ≤ (m.toNNReal⁻¹ : ℝ≥0) * ‖M c‖ := fun c ↦ by
+  set M : lp (fun _ : J ↦ ℂ) 2 →L[ℂ] lp (fun _ : J ↦ ℂ) 2 := S + (1 - P) with hM
+  have hMsa : IsSelfAdjoint M :=
+    hSsa.add ((IsSelfAdjoint.one _).sub (isSelfAdjoint_starProjection U))
+  have hMlow : ∀ c, ‖c‖ ≤ (m.toNNReal⁻¹ : ℝ≥0) * ‖M c‖ := fun c ↦ by
     rw [NNReal.coe_inv, Real.coe_toNNReal _ hm0.le, inv_mul_eq_div, le_div_iff₀ hm0, mul_comm]
-    exact hMlow c
+    exact min_mul_norm_le_add_one_sub_starProjection U S ha hSU hS0 hSlow c
   have hMunit : IsUnit M :=
-    isUnit_of_boundedBelow M _ hMlow' (by rw [hMsa.adjoint_eq]; exact hMlow')
+    isUnit_of_boundedBelow M _ hMlow (by rw [hMsa.adjoint_eq]; exact hMlow)
+  obtain ⟨hBsa, hBS, hSB⟩ := pseudoInverse_properties U hSsa hSU hS0 hMunit
+  rw [← hM] at hBsa hBS hSB
   set R := Ring.inverse M
   have hMR : ∀ c, M (R c) = c := fun c ↦
     DFunLike.congr_fun (Ring.mul_inverse_cancel M hMunit) c
-  have hRM : ∀ c, R (M c) = c := fun c ↦
-    DFunLike.congr_fun (Ring.inverse_mul_cancel M hMunit) c
   set Bop : lp (fun _ : J ↦ ℂ) 2 →L[ℂ] lp (fun _ : J ↦ ℂ) 2 := R - (1 - P)
-  have hBapp : ∀ c, Bop c = R c - (c - P c) := fun c ↦ rfl
-  have hBsa : IsSelfAdjoint Bop := hMsa.ringInverse.sub ((IsSelfAdjoint.one _).sub hPsa)
-  have hBS : ∀ c, Bop (S c) = P c := fun c ↦ by
-    have h : M (P c) = S c := by rw [hMapp, hSP, hPfix _ (hPmem c), sub_self, add_zero]
-    rw [hBapp, hPfix _ (hSU c), sub_self, sub_zero, ← h, hRM]
-  have hSB : ∀ c, S (Bop c) = P c := fun c ↦ by
-    have h : P c = S (R c) := by
-      conv_lhs => rw [← hMR c, hMapp]
-      rw [map_add, hPfix _ (hSU _), hPzero _ (hPorth _), add_zero]
-    rw [hBapp, map_sub, hS0 _ (hPorth c), sub_zero, h]
   set B : J → J → ℂ := fun i j ↦ Bop (unitVec j) i
   have hBW : ∀ i j, ‖B i j‖ₑ ≤ W₂ (-(y i - y j)) + W₁ (-(y i - y j)) := by
     intro i j
@@ -673,7 +708,7 @@ theorem exists_localized_pseudoinverse {Θ : E → ℝ≥0∞} (hΘ : amalgamNor
     have h : B i j = R (unitVec j) i - (unitVec j - P (unitVec j) : lp (fun _ : J ↦ ℂ) 2) i := rfl
     rw [h, sub_eq_add_neg]
     refine (eNorm_add_le _ _).trans (add_le_add ?_ ((eNorm_neg _).trans_le (hQ i j)))
-    refine hinv y hy M (fun i' j' ↦ ?_) (fun c ↦ hMlow' c) _ j (hMR _) i
+    refine hinv y hy M (fun i' j' ↦ ?_) hMlow _ j (hMR _) i
     have h' : M (unitVec j') i' = S (unitVec j') i' +
         (unitVec j' - P (unitVec j') : lp (fun _ : J ↦ ℂ) 2) i' := rfl
     rw [h', hSmat, neg_sub]
@@ -694,7 +729,7 @@ theorem exists_localized_pseudoinverse {Θ : E → ℝ≥0∞} (hΘ : amalgamNor
     exact (lp.norm_apply_le_norm (by norm_num) _ i).trans
       ((U.norm_starProjection_apply_le _).trans_eq (norm_unitVec i))
   · have hf : T.adjoint (Bop (T f)) = f := by
-      refine hanti.injective ?_
+      refine hTinj ?_
       change S (Bop (T f)) = T f
       rw [hSB, hPfix _ (show T f ∈ U from ⟨f, rfl⟩)]
     conv_lhs => rw [← hf]

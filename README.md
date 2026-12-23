@@ -65,7 +65,7 @@ lake build StrictDensity   # the Tau Ceti modules used are compiled on the first
 | `FockHypersurfaces/` | Hörmander's theorem and weights, from the formalization of MR2217685 ([`VENDORED.md`](VENDORED.md)) |
 | `SDChallenge.lean`, `SDSolution.lean`, `comparator/` | self-contained statements of the main results and the comparator check |
 | `blueprint/` | module table and one proof document per module |
-| `reviews/` | independent reviews: statements and proof documents (rv1, rv2), corrected paper (rv3) |
+| `reviews/` | independent reviews: statements and proof documents (rv1, rv2), corrected paper (rv3), final statements (rv4) |
 | `NOTEBOOK.md` | errors, gaps, clarifications and simplifications found in the paper |
 | `fixed/` | the corrected paper (the TeX and the red-marked version are kept locally) |
 

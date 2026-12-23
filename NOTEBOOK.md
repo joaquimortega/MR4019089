@@ -21,7 +21,7 @@ All the results named below as formalized are proved in Lean without `sorry` and
 | N-05 | 10, 16–18 | E, C | Relative separation when `p = ∞` |
 | N-06 | 9 | E | (15) for exponents `r < 1` |
 | N-07 | 7, 8, 12 | K | `log(1+‖z‖)` in (12), (13), (17) |
-| N-08 | 3 | C | Theorem 1.1 needs `ε < 1`, and `n ≥ 1` |
+| N-08 | 3 | C | Theorem 1.1 needs `ε < 1`; Theorem 1.2 and Corollary 1.3 need `n ≥ 1` |
 | N-09 | 16 | G | Proposition 5.1: points can merge in weak limits |
 | N-10 | – | T | Misprints |
 | N-11 | – | S, C | Differences between the Lean proofs and the paper |
@@ -39,7 +39,7 @@ Put `a_j = 1 + 1/j`; `a_jΛ → Λ` Lipschitz-wise.
 
 (b) By Theorem 1.1 there is an interpolating set `Λ` with `D⁻_φ(Λ) > 1/2`. The same with `k` odd, where a dense part of `Λ` moves to a strip with density `1`, gives `D⁺_φ(a_jΛ) ≥ 4D⁻_φ(Λ)/a_j² > 1` for `j ≥ 3`: no such `a_jΛ` is interpolating.
 
-Both parts are proved in Lean, with a smoothed `F''`: `theorem_1_4_printed_false`.
+Both parts are proved in Lean, with a continuous `F''` and for `p = 2`: `theorem_1_4_printed_false`. By Theorem 3.4 the same sets are counterexamples for every `p`.
 
 **Correction.** Assume in addition that the weight does not change along the deformation (`SD.IsCompatibleDeformation`): for all `R, ε > 0` and all large `j`, for every `a ∈ Λ` there is an entire `H` with `|φ(z + τ_j(a)) - φ(z + a) - Re H(z)| ≤ ε` for `|z| ≤ R`. With it the proof of the paper works. The condition holds if `sup_a |τ_j(a) - a| → 0`, if `∂∂̄φ` is constant, and for 2-homogeneous `φ` and dilations (`theorem_1_4_homogeneous`), which includes the weights of Lindholm.
 
@@ -65,8 +65,8 @@ For every fixed `0 < r < 1` it is false: for `f(w) = w₁` the gradient of `|f|^
 ## N-07 (K). Growth of the solution
 (12), (13) and (17) would force `u(0) = 0`; read `log(2+|z|)`. In (17) `|φ_ζ|` is meant. Lemma 2.4 is stated in Lean for `θ = i∂∂̄φ`, the only case used.
 
-## N-08 (C). Theorem 1.1
-For `ε ≥ 1` the weight `(1-ε)φ` does not satisfy (1); assume `0 < ε < 1`.
+## N-08 (C). Theorems 1.1 and 1.2
+For `ε ≥ 1` the weight `(1-ε)φ` does not satisfy (1); assume `0 < ε < 1`. For `n = 0` the space is one-dimensional and the point is sampling and interpolating, with density `1`; so Theorem 1.2 and Corollary 1.3 need `n ≥ 1` (`[NeZero n]` in Lean). The other results hold for `n = 0`.
 
 ## N-09 (G). Proposition 5.1 and the use of `rel(Λ)`
 In weak limits of relatively separated sets different points may converge to the same point, so an error `ε` at each point of the limit becomes `rel(Λ)·ε`: on p. 16, `‖h|_{Λ+ζ_j}‖² ≤ 2ε` should be `≤ 2 rel(Λ) ε`. In Lemma 5.4 the sets are uniformly separated and this does not occur.
@@ -86,5 +86,6 @@ In weak limits of relatively separated sets different points may converge to the
 * p. 33: `sup|f| ≤ sup_Λ|f|` lacks a constant; the formula for `C_Λ` lacks the sum over `λ`. Step 2 uses Proposition 4.2, which assumes (13); this is no restriction by Proposition 2.6.
 
 ## N-11 (S, C). Differences between the Lean proofs and the paper
-In Lean a weight satisfies both bounds of (1) everywhere. Lemma 3.1 and Corollaries 3.2 and 3.3 are printed for weights with only the upper bound (in 3.1 and 3.2 only near the points); they are used only for weights with (1).
+In Lean a weight satisfies both bounds of (1) everywhere. Lemma 2.4, Lemma 3.1 and Corollaries 3.2 and 3.3 are printed for weights with only the upper bound (in 3.1 and 3.2 only near the points); they are used only for weights with (1), and the constant in Lemma 2.4 does not depend on `m`.
+The translated weights `φ_ζ` are not fixed: Proposition 4.1 and Lemma 5.4 give some entire `H_j`, and `W(Λ, φ)` allows every choice. The conclusions about sets do not depend on it.
 Results that the paper quotes are proved: Sjöstrand's form of Wiener's lemma, the localization of the dual frame, the density theorem of [12], the bounds (10), (11) of the kernel, and the growth estimate of [5]. The last one is obtained by adding local solutions at dyadic scales, without an integral formula. The density theorem is proved by comparing a trace with a number of points through the localization of the dual system, without spectral estimates of concentration operators. The kernels of a convergent sequence of weights are compared with an approximate reproducing formula instead of an extremal problem.

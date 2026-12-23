@@ -46,18 +46,18 @@ theorem theorem_1_1_density [NeZero n] (hφ : IsWeight m M φ) :
       ⨆ (Λ : Set (Cn n)) (_ : IsInterpolatingSeq φ 2 Λ), lowerDensity φ Λ = 1 :=
   ⟨iInf_upperDensity_eq_one hφ, iSup_lowerDensity_eq_one hφ⟩
 
-/-- **Theorem 1.2 (a).** -/
+/-- **Theorem 1.2 (a)**, for `n ≥ 1`. -/
 theorem theorem_1_2_a [NeZero n] (hφ : IsWeight m M φ) {p : ℝ≥0∞} (hp : 1 ≤ p)
     (h : IsSamplingSeq φ p Λ) : 1 < lowerDensity φ Λ :=
   one_lt_lowerDensity hφ hp h
 
-/-- **Theorem 1.2 (b).** -/
+/-- **Theorem 1.2 (b)**, for `n ≥ 1`. -/
 theorem theorem_1_2_b [NeZero n] (hφ : IsWeight m M φ) {p : ℝ≥0∞} (hp : 1 ≤ p)
     (h : IsInterpolatingSeq φ p Λ) : upperDensity φ Λ < 1 :=
   upperDensity_lt_one hφ hp h
 
-/-- **Corollary 1.3**: no set is both sampling and interpolating, and no multiples of reproducing
-kernels form a Riesz basis. -/
+/-- **Corollary 1.3**, for `n ≥ 1`: no set is both sampling and interpolating, and no multiples of
+reproducing kernels form a Riesz basis. -/
 theorem corollary_1_3 [NeZero n] (hφ : IsWeight m M φ) (Λ : Set (Cn n)) :
     ¬ (IsSamplingSeq φ 2 Λ ∧ IsInterpolatingSeq φ 2 Λ) ∧
       ∀ a : Λ → ℂ, ¬ IsRieszBasisOfKernels φ Λ a :=

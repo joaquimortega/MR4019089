@@ -6,7 +6,6 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import StrictDensity.Fock.WeakLimits
-public import TauCeti.Analysis.Complex.UniformLimit
 
 /-!
 # Auxiliary facts for the strict density inequalities
@@ -30,61 +29,15 @@ variable {m M : ℝ} {φ : Cn n → ℝ} {Λ : Set (Cn n)}
 
 /-! ## Auxiliary facts -/
 
-/-- A bounded entire function (with respect to the weight) belongs to `A^∞_φ`. -/
-theorem memFock_top_of_bound {f : Cn n → ℂ} (hf : Differentiable ℂ f) (B : ℝ)
-    (h : ∀ z, ‖f z‖ * Real.exp (-φ z) ≤ B) : MemFock φ ∞ f := by
-  refine ⟨hf, lt_of_le_of_lt ?_ (ENNReal.ofReal_lt_top (r := B))⟩
-  rw [fockNorm, ite_eq_left rfl]
-  exact iSup_le fun z ↦ ENNReal.ofReal_le_ofReal (h z)
-
-/-- The functions of `A^∞_φ` are bounded with respect to the weight. -/
-theorem exists_bound_of_memFock_top {f : Cn n → ℂ} (hf : MemFock φ ∞ f) :
-    ∃ S : ℝ, 0 ≤ S ∧ ∀ z, ‖f z‖ * Real.exp (-φ z) ≤ S := by
-  refine ⟨(fockNorm φ ∞ f).toReal, ENNReal.toReal_nonneg, fun z ↦ ?_⟩
-  refine (ENNReal.ofReal_le_iff_le_toReal hf.2.ne).1 ?_
-  rw [fockNorm, ite_eq_left rfl]
-  exact le_iSup (fun z ↦ ENNReal.ofReal (‖f z‖ * Real.exp (-φ z))) z
-
 /-- Locally uniform convergence is preserved by multiplication with convergent constants. -/
 theorem tendstoLocallyUniformly_const_mul {F : ℕ → Cn n → ℝ} {ψ : Cn n → ℝ}
     (hψ : Continuous ψ) (h : TendstoLocallyUniformly F ψ atTop) {s : ℕ → ℝ} {s₀ : ℝ}
     (hs : Tendsto s atTop (𝓝 s₀)) :
     TendstoLocallyUniformly (fun j z ↦ s j * F j z) (fun z ↦ s₀ * ψ z) atTop := by
-  rw [tendstoLocallyUniformly_iff_forall_isCompact] at h ⊢
-  intro K hK
-  obtain ⟨B, hB⟩ := hK.exists_bound_of_continuousOn hψ.continuousOn
-  have hF := h K hK
-  rw [Metric.tendstoUniformlyOn_iff] at hF ⊢
-  intro ε hε
-  set B' : ℝ := max B 0
-  have h1 : (0 : ℝ) < |s₀| + 1 := by positivity
-  have h2 : (0 : ℝ) < B' + 1 := by positivity
-  filter_upwards [hF (ε / 2 / (|s₀| + 1)) (by positivity),
-    Metric.tendsto_nhds.1 hs (min 1 (ε / 2 / (B' + 1))) (lt_min one_pos (by positivity))]
-    with j hj hsj x hx
-  rw [Real.dist_eq] at hsj ⊢
-  have hsj1 : |s j - s₀| < 1 := hsj.trans_le (min_le_left _ _)
-  have hsj2 : |s j - s₀| < ε / 2 / (B' + 1) := hsj.trans_le (min_le_right _ _)
-  have hsj3 : |s j| ≤ |s₀| + 1 := by
-    have := abs_sub_abs_le_abs_sub (s j) s₀
-    linarith
-  have hψx : |ψ x| ≤ B' := by
-    rw [← Real.norm_eq_abs]
-    exact (hB x hx).trans (le_max_left _ _)
-  have hFx := hj x hx
-  rw [Real.dist_eq] at hFx
-  have e1 : |s j| * |ψ x - F j x| ≤ ε / 2 := by
-    calc |s j| * |ψ x - F j x| ≤ (|s₀| + 1) * (ε / 2 / (|s₀| + 1)) :=
-          mul_le_mul hsj3 hFx.le (abs_nonneg _) h1.le
-      _ = ε / 2 := by field_simp
-  have e2 : |s j - s₀| * |ψ x| < ε / 2 := by
-    calc |s j - s₀| * |ψ x| ≤ |s j - s₀| * (B' + 1) :=
-          mul_le_mul_of_nonneg_left (by linarith) (abs_nonneg _)
-      _ < ε / 2 / (B' + 1) * (B' + 1) := mul_lt_mul_of_pos_right hsj2 h2
-      _ = ε / 2 := by field_simp
-  calc |s₀ * ψ x - s j * F j x| = |s j * (ψ x - F j x) - (s j - s₀) * ψ x| := by ring_nf
-    _ ≤ |s j * (ψ x - F j x)| + |(s j - s₀) * ψ x| := abs_sub _ _
-    _ < ε := by rw [abs_mul, abs_mul]; linarith
+  have h1 : TendstoLocallyUniformly (fun j (_ : Cn n) ↦ s j) (fun _ ↦ s₀) atTop :=
+    tendstoLocallyUniformlyOn_univ.1
+      (hs.tendstoUniformlyOn_const univ).tendstoLocallyUniformlyOn
+  exact h1.mul₀ h continuous_const hψ
 
 /-- The weights `tφ`, `t ∈ [1/2, 2]`, have common bounds. -/
 theorem isWeight_const_mul_of_mem (hφ : IsWeight m M φ) {t : ℝ}
@@ -94,6 +47,31 @@ theorem isWeight_const_mul_of_mem (hφ : IsWeight m M φ) {t : ℝ}
   · have := mul_le_mul_of_nonneg_right ht.1 hφ.pos.le
     linarith
   · exact mul_le_mul_of_nonneg_right ht.2 (le_max_right _ _)
+
+/-- A bounded entire function (with respect to the weight) that is not small at `a` is not small
+near `a`, uniformly in the weight, the function and the point. -/
+theorem exists_half_le_of_dist_le (n : ℕ) (M : ℝ) {C c : ℝ} (hC : 0 ≤ C) (hc : 0 < c) :
+    ∃ δ : ℝ, 0 < δ ∧ ∀ (m : ℝ) (φ : Cn n → ℝ), IsWeight m M φ → ∀ f : Cn n → ℂ,
+      Differentiable ℂ f → (∀ z, ‖f z‖ * Real.exp (-φ z) ≤ C) → ∀ a q : Cn n, dist a q ≤ δ →
+        c ≤ ‖f a‖ * Real.exp (-φ a) → c / 2 ≤ ‖f q‖ * Real.exp (-φ q) := by
+  set V : ℝ := (volume (ball (0 : Cn n) 1)).toReal with hV
+  have hV0 : 0 ≤ V := ENNReal.toReal_nonneg
+  set η : ℝ := c / (2 * (C * V + 1)) with hη
+  have hη0 : 0 < η := by positivity
+  obtain ⟨δ, hδ, hmod⟩ := exists_abs_sub_le n M hη0
+  refine ⟨δ, hδ, fun m φ hφ f hf hfC a q hdist ha ↦ ?_⟩
+  have hint : ∫⁻ x in ball a 1, ENNReal.ofReal (‖f x‖ * Real.exp (-φ x)) ≤
+      ENNReal.ofReal (C * V) := by
+    refine (setLIntegral_mono measurable_const fun x _ ↦
+      ENNReal.ofReal_le_ofReal (hfC x)).trans ?_
+    rw [setLIntegral_const, Measure.addHaar_ball_center, ENNReal.ofReal_mul hC, hV,
+      ENNReal.ofReal_toReal measure_ball_lt_top.ne]
+  have h1 := (hmod m φ hφ f hf a q hdist).trans (mul_le_mul' le_rfl hint)
+  rw [← ENNReal.ofReal_mul hη0.le, ENNReal.ofReal_le_ofReal_iff (by positivity)] at h1
+  have h2 : η * (C * V) ≤ c / 2 := by
+    rw [hη, div_mul_eq_mul_div, div_le_iff₀ (by positivity)]
+    nlinarith [mul_nonneg hC hV0, hc.le]
+  linarith [(le_abs_self _).trans (h1.trans h2)]
 
 /-! ## Series with envelopes, and normalization -/
 
@@ -106,39 +84,28 @@ theorem exists_tsum_envelope {J : Type*} {y : J → Cn n} {N : ℕ} (hy : IsRelS
     (∀ z, Summable fun j ↦ β j * f j z) ∧ (Differentiable ℂ fun z ↦ ∑' j, β j * f j z) ∧
       ∀ z, ENNReal.ofReal (‖∑' j, β j * f j z‖ * Real.exp (-φ z)) ≤
         ∑' j, ‖β j‖ₑ * U (z - y j) := by
-  obtain ⟨C₁, hC₁⟩ := exists_amalgamNorm_sup1_le (E := Cn n)
-  obtain ⟨C₂, hC₂⟩ := exists_tsum_le (Cn n)
-  set Θ : Cn n → ℝ≥0∞ := fun x ↦ sup1 U (-x)
-  have hΘ : amalgamNorm Θ < ∞ := by
-    rw [amalgamNorm_comp_neg]
-    exact (hC₁ U).trans_lt (ENNReal.mul_lt_top ENNReal.coe_lt_top hU)
+  have hfam : IsLocFamily N y U fun j z ↦ f j z * (Real.exp (-φ z) : ℂ) :=
+    ⟨hy, hU, fun j z ↦ by
+      rw [← ofReal_norm, norm_mul, Complex.norm_real, Real.norm_of_nonneg (Real.exp_pos _).le]
+      exact h j z⟩
   have key : ∀ z₀ : Cn n, ∃ u : J → ℝ, Summable u ∧
       ∀ j, ∀ z ∈ ball z₀ 1, ‖β j * f j z‖ ≤ u j := by
     intro z₀
-    have hsum : ∑' j, sup1 U (z₀ - y j) ≠ ∞ := by
-      have h1 := hC₂ Θ N y hy z₀
-      simp only [Θ, neg_sub] at h1
-      exact (h1.trans_lt (ENNReal.mul_lt_top
-        (ENNReal.mul_lt_top ENNReal.coe_lt_top (ENNReal.natCast_lt_top N)) hΘ)).ne
+    obtain ⟨μ, hμ, hμle⟩ := hfam.exists_majorant z₀
     obtain ⟨E, hE⟩ := (isCompact_closedBall z₀ 1).exists_bound_of_continuousOn
       (Real.continuous_exp.comp hφ).continuousOn
-    refine ⟨fun j ↦ B * E * (sup1 U (z₀ - y j)).toReal,
-      (ENNReal.summable_toReal hsum).mul_left _, fun j z hz ↦ ?_⟩
-    have h1 : ENNReal.ofReal (‖f j z‖ * Real.exp (-φ z)) ≤ sup1 U (z₀ - y j) := by
-      refine (h j z).trans (le_sup1_of_mem_ball U ?_)
-      rwa [mem_ball, dist_sub_right]
-    have h2 := (ENNReal.ofReal_le_iff_le_toReal (ne_top_of_tsum_ne_top hsum j)).1 h1
-    have h3 : Real.exp (φ z) ≤ E := by
+    refine ⟨fun j ↦ B * (μ j * E), (hμ.mul_right E).mul_left _, fun j z hz ↦ ?_⟩
+    have h1 := hμle j z hz
+    rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg (Real.exp_pos _).le] at h1
+    have h2 : Real.exp (φ z) ≤ E := by
       have := hE z (ball_subset_closedBall hz)
       rwa [Function.comp_apply, Real.norm_of_nonneg (Real.exp_pos _).le] at this
-    have h4 : ‖f j z‖ = ‖f j z‖ * Real.exp (-φ z) * Real.exp (φ z) := by
+    have h3 : ‖f j z‖ = ‖f j z‖ * Real.exp (-φ z) * Real.exp (φ z) := by
       rw [mul_assoc, ← Real.exp_add, neg_add_cancel, Real.exp_zero, mul_one]
-    calc ‖β j * f j z‖ = ‖β j‖ * ‖f j z‖ := norm_mul _ _
-      _ ≤ B * ((sup1 U (z₀ - y j)).toReal * E) := by
-          refine mul_le_mul (hβ j) ?_ (norm_nonneg _) B.coe_nonneg
-          rw [h4]
-          exact mul_le_mul h2 h3 (Real.exp_pos _).le ENNReal.toReal_nonneg
-      _ = B * E * (sup1 U (z₀ - y j)).toReal := by ring
+    rw [norm_mul, h3]
+    exact mul_le_mul (hβ j) (mul_le_mul h1 h2 (Real.exp_pos _).le
+      ((mul_nonneg (norm_nonneg _) (Real.exp_pos _).le).trans h1))
+      (by positivity) B.coe_nonneg
   have hsumm : ∀ z, Summable fun j ↦ β j * f j z := by
     intro z
     obtain ⟨u, hu, hle⟩ := key z

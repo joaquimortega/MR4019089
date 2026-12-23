@@ -25,8 +25,6 @@ sampling and interpolating sets (Theorem 7.5).
   suprema `sup1`.
 * In Theorem 7.1 the index set of the matrix `((A P) c, (I - P) c)` is `Λ ⊕ Γ` with positions in
   `E`; repeated positions are allowed, so no lift to `ℝ^(d+1)` is needed.
-* `IsLocFrame.rangeSpace_mono` does not use its hypothesis `h` (`ℓ^p ⊆ ℓ^q` suffices); it is kept
-  for the statement and the dot notation.
 -/
 
 open MeasureTheory Metric Set Complex Filter Topology
@@ -38,6 +36,14 @@ namespace SD
 
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
   [MeasureSpace E] [BorelSpace E] [(volume : Measure E).IsAddHaarMeasure]
+
+omit [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E] [MeasureSpace E]
+    [BorelSpace E] [(volume : Measure E).IsAddHaarMeasure] in
+/-- `V^p ⊆ V^q` for `p ≤ q`. -/
+theorem rangeSpace_mono {Γ : Set E} {F : Γ → E → ℂ} {p q : ℝ≥0∞} (hp : 1 ≤ p) (hpq : p ≤ q) :
+    rangeSpace F p ⊆ rangeSpace F q := by
+  rintro f ⟨c, hc, hf⟩
+  exact ⟨c, lpE_lt_top_of_le hp hpq hc, hf⟩
 
 namespace IsLocFrame
 
@@ -62,11 +68,13 @@ theorem exists_isLocFamily (h : IsLocFrame Γ Θ F G K) :
 
 omit [NormedSpace ℝ E] [FiniteDimensional ℝ E] [BorelSpace E]
     [(volume : Measure E).IsAddHaarMeasure] in
+/-- The reproducing kernel is hermitian. -/
 theorem kernel_conj (h : IsLocFrame Γ Θ F G K) (x z : E) : K z x = conj (K x z) := by
   rw [h.kernel_eq' z x, h.kernel_eq x z, Complex.conj_tsum]
   exact tsum_congr fun γ ↦ by
     rw [map_mul, RingHomCompTriple.comp_apply, RingHom.id_apply, mul_comm]
 
+/-- The reproducing kernel is continuous in both variables. -/
 theorem continuous_kernel (h : IsLocFrame Γ Θ F G K) : Continuous fun q : E × E ↦ K q.1 q.2 := by
   obtain ⟨N, hF, -⟩ := h.exists_isLocFamily
   obtain ⟨C, hC⟩ := exists_forall_le_of_amalgamNorm_lt_top h.amalgamNorm_lt_top
@@ -88,6 +96,7 @@ theorem continuous_kernel (h : IsLocFrame Γ Θ F G K) : Continuous fun q : E ×
   exact mul_le_mul (hle γ _ hq.1) hG (norm_nonneg _)
     ((norm_nonneg _).trans (hle γ _ hq.1))
 
+/-- The kernel is integrable in the second variable. -/
 theorem integrable_kernel (h : IsLocFrame Γ Θ F G K) (x : E) : Integrable fun z ↦ K x z := by
   refine ⟨(h.continuous_kernel.comp (Continuous.prodMk_right x)).aestronglyMeasurable, ?_⟩
   refine (lintegral_mono fun z ↦ (h.norm_kernel_le x z).trans (le_sup1 _ _)).trans_lt ?_
@@ -202,14 +211,6 @@ theorem mem_rangeSpace_iff (h : IsLocFrame Γ Θ F G K) {p : ℝ≥0∞} (hp : 1
     obtain ⟨h1, h2⟩ := h.eq_tsum_coeff hp hcont.aestronglyMeasurable hfp hr
     exact ⟨_, h1, h2⟩
 
-omit [NormedSpace ℝ E] [FiniteDimensional ℝ E] [BorelSpace E]
-    [(volume : Measure E).IsAddHaarMeasure] in
-/-- `V^p ⊆ V^q` for `p ≤ q`. -/
-theorem rangeSpace_mono (h : IsLocFrame Γ Θ F G K) {p q : ℝ≥0∞} (hp : 1 ≤ p) (hpq : p ≤ q) :
-    rangeSpace F p ⊆ rangeSpace F q := by
-  rintro f ⟨c, hc, hf⟩
-  exact ⟨c, lpE_lt_top_of_le hp hpq hc, hf⟩
-
 /-- The sampling operator is bounded, formula (52). -/
 theorem exists_lpNorm_restrict_le (h : IsLocFrame Γ Θ F G K) {Λ : Set E}
     (hΛ : IsRelativelySeparated Λ) :
@@ -238,13 +239,45 @@ theorem exists_lpNorm_restrict_le (h : IsLocFrame Γ Θ F G K) {Λ : Set E}
 theorem reproduces_kernel (h : IsLocFrame Γ Θ F G K) (x y : E) : K x y = ∫ z, K x z * K z y :=
   (h.integral_kernel_mul_kernel x y).symm
 
-/-- The key estimate for sampling sets: a pointwise inequality with an envelope. -/
-theorem exists_envelope_of_isSamplingFor (h : IsLocFrame Γ Θ F G K) {Λ : Set E}
+/-- The coefficient of a synthesized function against the dual frame is given by the matrix of
+the coefficients of the frame. -/
+private theorem integral_synthesis_mul_conj (h : IsLocFrame Γ Θ F G K) {c : Γ → ℂ} {M : ℝ≥0}
+    (hc : ∀ j, ‖c j‖ₑ ≤ M) (i : Γ) :
+    ∫ x, (∑' j, c j * F j x) * conj (G i x) = ∑' j, (∫ x, F j x * conj (G i x)) * c j := by
+  obtain ⟨N, hF, hG⟩ := h.exists_isLocFamily
+  have := hF.relSep.countable
+  have hint : Integrable fun x ↦ conj (G i x) :=
+    hG.conj_family.integrable (fun j ↦ Complex.continuous_conj.comp (h.continuous_right j)) i
+  have h1 := hF.integral_mul_tsum h.continuous_left hc hint
+  simp only [mul_comm (conj (G i _))] at h1
+  rw [h1]
+  exact tsum_congr fun j ↦ mul_comm _ _
+
+/-- The matrix `∫ F_j conj G_i` of the coefficients of the frame is idempotent. -/
+private theorem tsum_coeff_mul_coeff (h : IsLocFrame Γ Θ F G K) (i j : Γ) :
+    ∑' l, (∫ x, F l x * conj (G i x)) * (∫ x, F j x * conj (G l x)) =
+      ∫ x, F j x * conj (G i x) := by
+  obtain ⟨N, hF, -⟩ := h.exists_isLocFamily
+  have hmem := hF.memLp h.continuous_left le_top j
+  have htop : eLpNorm (F j) ∞ volume < ∞ := (memLp_iff_eLpNorm_of_ne_zero (by simp)).1 hmem
+  obtain ⟨h1, h2⟩ := h.eq_tsum_coeff le_top (h.continuous_left j).aestronglyMeasurable htop
+    (h.reproduces_left j)
+  have hM : ∀ l : Γ, ‖∫ x, F j x * conj (G l x)‖ₑ ≤
+      (lpE ∞ fun γ : Γ ↦ ‖∫ x, F j x * conj (G γ x)‖ₑ).toNNReal := fun l ↦ by
+    rw [ENNReal.coe_toNNReal h1.ne]
+    exact le_lpE le_top (fun γ : Γ ↦ ‖∫ x, F j x * conj (G γ x)‖ₑ) l
+  rw [← h.integral_synthesis_mul_conj hM i]
+  exact integral_congr_ae (ae_of_all _ fun x ↦ by
+    dsimp only
+    rw [h2 x])
+
+/-- The coefficients of a function of `V^∞` are controlled by its values on a sampling set. -/
+private theorem exists_envelope_coeff (h : IsLocFrame Γ Θ F G K) {Λ : Set E}
     (hΛ : IsRelativelySeparated Λ) {p : ℝ≥0∞} (hp : 1 ≤ p)
     (hs : IsSamplingFor (rangeSpace F p) p Λ) :
-    ∃ W : E → ℝ≥0∞, amalgamNorm W < ∞ ∧ ∀ f ∈ rangeSpace F ∞, ∀ x,
-      ‖f x‖ₑ ≤ ∑' a : Λ, W (a - x) * ‖f a‖ₑ := by
-  obtain ⟨N, hF, hG⟩ := h.exists_isLocFamily
+    ∃ W : E → ℝ≥0∞, amalgamNorm W < ∞ ∧ ∀ f ∈ rangeSpace F ∞, ∀ γ : Γ,
+      ‖∫ x, f x * conj (G γ x)‖ₑ ≤ ∑' l : Λ, W (l - γ) * ‖f l‖ₑ := by
+  obtain ⟨N, hF, -⟩ := h.exists_isLocFamily
   obtain ⟨N', hN'⟩ := isRelativelySeparated_iff.1 hΛ
   have := hF.relSep.countable
   set N₀ := max N N'
@@ -262,8 +295,7 @@ theorem exists_envelope_of_isSamplingFor (h : IsLocFrame Γ Θ F G K) {Λ : Set 
   obtain ⟨C₁, hC₁⟩ := h.exists_coeff_le
   obtain ⟨Cs, hCs⟩ := hs
   obtain ⟨Ws, hWs, hpt⟩ := exists_envelope_range (E := E) hΘ₁ N₀ (C₁ * Cs)
-  obtain ⟨V, hV, hcompV⟩ := exists_tsum_mul_le (E := E) hΘ (amalgamNorm_neg_lt_top hWs) N₀
-  refine ⟨fun t ↦ V (-t), amalgamNorm_neg_lt_top hV, fun f hf x ↦ ?_⟩
+  refine ⟨Ws, hWs, fun f hf ↦ ?_⟩
   set A : Λ → Γ → ℂ := fun l γ ↦ F γ l
   set P : Γ → Γ → ℂ := fun i j ↦ ∫ x, F j x * conj (G i x)
   have hAle : ∀ l γ, ‖A l γ‖ₑ ≤ Θ₁ (l - γ) := fun l γ ↦
@@ -276,34 +308,8 @@ theorem exists_envelope_of_isSamplingFor (h : IsLocFrame Γ Θ F G K) {Λ : Set 
     rw [eNorm_mul, RCLike.eNorm_conj, mul_comm]
     refine mul_le_mul' (le_trans ?_ (le_sup1 _ _)) ((h.norm_left_le j u).trans (le_sup1 _ _))
     simpa only [neg_sub] using h.norm_right_le i u
-  -- the coefficients of a synthesized function are `P c`
-  have hcoef : ∀ (c : Γ → ℂ) (M : ℝ≥0), (∀ j, ‖c j‖ₑ ≤ M) → ∀ i : Γ,
-      ∫ x, (∑' j, c j * F j x) * conj (G i x) = ∑' j, P i j * c j := by
-    intro c M hc i
-    have hint : Integrable fun x ↦ conj (G i x) :=
-      hG.conj_family.integrable
-        (fun j ↦ Complex.continuous_conj.comp (h.continuous_right j)) i
-    have h1 := hF.integral_mul_tsum h.continuous_left hc hint
-    simp only [mul_comm (conj (G i _))] at h1
-    rw [h1]
-    exact tsum_congr fun j ↦ mul_comm _ _
   have hmemF : ∀ (c : Γ → ℂ) (p : ℝ≥0∞), lpNorm p c < ∞ →
       (fun x ↦ ∑' j, c j * F j x) ∈ rangeSpace F p := fun c p hc ↦ ⟨c, hc, fun _ ↦ rfl⟩
-  have hPP : ∀ i j, ∑' l, P i l * P l j = P i j := by
-    intro i j
-    have hmem := hF.memLp h.continuous_left le_top j
-    have htop : eLpNorm (F j) ∞ volume < ∞ :=
-      (memLp_iff_eLpNorm_of_ne_zero (by simp)).1 hmem
-    obtain ⟨h1, h2⟩ := h.eq_tsum_coeff le_top (h.continuous_left j).aestronglyMeasurable htop
-      (h.reproduces_left j)
-    have hM : ∀ l, ‖P l j‖ₑ ≤
-        (lpE ∞ fun γ : Γ ↦ ‖∫ x, F j x * conj (G γ x)‖ₑ).toNNReal := fun l ↦ by
-      rw [ENNReal.coe_toNNReal h1.ne]
-      exact le_lpE le_top (fun γ : Γ ↦ ‖∫ x, F j x * conj (G γ x)‖ₑ) l
-    rw [← hcoef _ _ hM i]
-    exact integral_congr_ae (ae_of_all _ fun x ↦ by
-      dsimp only
-      rw [h2 x])
   have hbdd : ∀ (c : Γ → ℂ) (p : ℝ≥0∞), 1 ≤ p → lpNorm p c < ∞ →
       ∀ j, ‖c j‖ₑ ≤ (lpNorm p c).toNNReal := fun c p hp hc j ↦ by
     rw [ENNReal.coe_toNNReal hc.ne]
@@ -315,14 +321,14 @@ theorem exists_envelope_of_isSamplingFor (h : IsLocFrame Γ Θ F G K) {Λ : Set 
     obtain ⟨-, h2⟩ := h.eq_tsum_coeff hp hcont.aestronglyMeasurable hfp hr
     rw [h2 l]
     refine tsum_congr fun i ↦ ?_
-    rw [hcoef c _ (hbdd c p hp hc) i, mul_comm]
+    rw [h.integral_synthesis_mul_conj (hbdd c p hp hc) i, mul_comm]
   have hlow : ∀ c : Γ → ℂ, lpNorm p c < ∞ → lpNorm p (fun i ↦ ∑' j, P i j * c j) ≤
       (C₁ * Cs : ℝ≥0) * lpNorm p fun l ↦ ∑' i, A l i * ∑' j, P i j * c j := by
     intro c hc
     have hmem := hmemF c p hc
     obtain ⟨hcont, -, -⟩ := (h.mem_rangeSpace_iff hp).1 hmem
     have h1 := hC₁ p hp _ hcont.aestronglyMeasurable
-    simp only [hcoef c _ (hbdd c p hp hc)] at h1
+    simp only [h.integral_synthesis_mul_conj (hbdd c p hp hc)] at h1
     have h2 : (fun l : Λ ↦ ∑' i, A l i * ∑' j, P i j * c j) =
         fun l : Λ ↦ ∑' j, c j * F j l := funext fun l ↦ hAPc c p hp hc l
     rw [h2, ENNReal.coe_mul, mul_assoc]
@@ -333,22 +339,38 @@ theorem exists_envelope_of_isSamplingFor (h : IsLocFrame Γ Θ F G K) {Λ : Set 
   set c : Γ → ℂ := fun γ ↦ ∫ x, f x * conj (G γ x)
   have hc : lpNorm ∞ c < ∞ := h1
   have hPc : ∀ γ, ∑' j, P γ j * c j = c γ := fun γ ↦ by
-    rw [← hcoef c _ (hbdd c ∞ le_top hc) γ]
+    rw [← h.integral_synthesis_mul_conj (hbdd c ∞ le_top hc) γ]
     exact integral_congr_ae (ae_of_all _ fun x ↦ by
       dsimp only
       rw [← h2 x])
-  have hcle : ∀ γ : Γ, ‖c γ‖ₑ ≤ ∑' l : Λ, Ws (l - γ) * ‖f l‖ₑ := by
-    intro γ
-    have h3 := hpt Λ Γ hΛN hΓN A P hAle hPle hPP p hp hlow c hc γ
+  intro γ
+  have hcle : ‖c γ‖ₑ ≤ ∑' l : Λ, Ws (l - γ) * ‖f l‖ₑ := by
+    have h3 := hpt Λ Γ hΛN hΓN A P hAle hPle h.tsum_coeff_mul_coeff p hp hlow c hc γ
     rw [hPc] at h3
     refine h3.trans_eq (tsum_congr fun l ↦ ?_)
     rw [hAPc c ∞ le_top hc l, ← h2]
-  have hΓ₀ : IsRelSep N₀ ((↑) : Γ → E) := isRelSep_coe hΓN
+  exact hcle
+
+/-- The key estimate for sampling sets: a pointwise inequality with an envelope. -/
+theorem exists_envelope_of_isSamplingFor (h : IsLocFrame Γ Θ F G K) {Λ : Set E}
+    (hΛ : IsRelativelySeparated Λ) {p : ℝ≥0∞} (hp : 1 ≤ p)
+    (hs : IsSamplingFor (rangeSpace F p) p Λ) :
+    ∃ W : E → ℝ≥0∞, amalgamNorm W < ∞ ∧ ∀ f ∈ rangeSpace F ∞, ∀ x,
+      ‖f x‖ₑ ≤ ∑' a : Λ, W (a - x) * ‖f a‖ₑ := by
+  obtain ⟨N, hF, -⟩ := h.exists_isLocFamily
+  have := hF.relSep.countable
+  have hΘ := h.amalgamNorm_lt_top
+  obtain ⟨Ws, hWs, hcle⟩ := h.exists_envelope_coeff hΛ hp hs
+  obtain ⟨V, hV, hcompV⟩ := exists_tsum_mul_le (E := E) hΘ (amalgamNorm_neg_lt_top hWs) N
+  refine ⟨fun t ↦ V (-t), amalgamNorm_neg_lt_top hV, fun f hf x ↦ ?_⟩
+  obtain ⟨hcont, hfp, hr⟩ := (h.mem_rangeSpace_iff le_top).1 hf
+  obtain ⟨-, h2⟩ := h.eq_tsum_coeff le_top hcont.aestronglyMeasurable hfp hr
+  set c : Γ → ℂ := fun γ ↦ ∫ x, f x * conj (G γ x)
   calc ‖f x‖ₑ ≤ ∑' γ : Γ, Θ (x - γ) * ∑' l : Λ, Ws (l - γ) * ‖f l‖ₑ := by
         rw [h2 x]
         refine eNorm_tsum_le_tsum_eNorm.trans (tsum_le_tsum fun γ ↦ ?_)
         rw [eNorm_mul, mul_comm]
-        exact mul_le_mul' (h.norm_left_le γ x) (hcle γ)
+        exact mul_le_mul' (h.norm_left_le γ x) (hcle f hf γ)
     _ = ∑' l : Λ, (∑' γ : Γ, Θ (x - γ) * Ws (l - γ)) * ‖f l‖ₑ := by
         simp only [← ENNReal.tsum_mul_left, ← mul_assoc]
         rw [tsum_comm]
@@ -356,7 +378,7 @@ theorem exists_envelope_of_isSamplingFor (h : IsLocFrame Γ Θ F G K) {Λ : Set 
     _ ≤ ∑' l : Λ, V (-(l - x)) * ‖f l‖ₑ := by
         refine tsum_le_tsum fun l ↦ mul_le_mul' ?_ le_rfl
         rw [neg_sub]
-        refine le_trans (le_of_eq (tsum_congr fun γ ↦ ?_)) (hcompV _ hΓ₀ x (l : E))
+        refine le_trans (le_of_eq (tsum_congr fun γ ↦ ?_)) (hcompV _ hF.relSep x (l : E))
         rw [neg_sub]
 
 /-- The pointwise inequality implies sampling for all exponents. -/
@@ -370,7 +392,7 @@ theorem isSamplingFor_of_envelope (h : IsLocFrame Γ Θ F G K) {Λ : Set E}
   obtain ⟨C₁, hC₁⟩ := exists_schur_sup1 hW' N
   obtain ⟨C₂, hC₂⟩ := h.exists_lpNorm_restrict_le hΛ
   refine ⟨max C₁ C₂, fun f hf ↦ ⟨?_, ?_⟩⟩
-  · have hf' := h.rangeSpace_mono hq le_top hf
+  · have hf' := rangeSpace_mono hq le_top hf
     obtain ⟨hcont, -, -⟩ := (h.mem_rangeSpace_iff hq).1 hf
     refine le_trans ?_ (mul_le_mul' (ENNReal.coe_le_coe.2 (le_max_left C₁ C₂)) le_rfl)
     rw [lpNorm_eq_lpE]
@@ -474,14 +496,62 @@ theorem exists_coeff_of_isInterpolatingFor (h : IsLocFrame Γ Θ F G K) {Λ : Se
     rw [hTb, ha'] at h1
     exact h1
 
-/-- The key property of interpolating sets: the Gram matrix `K(a, b)` has a localized inverse. -/
-theorem exists_gram_inverse_of_isInterpolatingFor (h : IsLocFrame Γ Θ F G K) {Λ : Set E}
+omit [NormedSpace ℝ E] [FiniteDimensional ℝ E] [BorelSpace E]
+    [(volume : Measure E).IsAddHaarMeasure] in
+/-- The kernels at the points of a relatively separated family are a localized family. -/
+private theorem isLocFamily_kernel (h : IsLocFrame Γ Θ F G K) {J : Type*} {N : ℕ} {y : J → E}
+    (hy : IsRelSep N y) : IsLocFamily N y Θ fun j z ↦ K z (y j) :=
+  ⟨hy, h.amalgamNorm_lt_top, fun j z ↦ h.norm_kernel_le z (y j)⟩
+
+/-- The kernel is continuous in the first variable. -/
+private theorem continuous_kernel_left (h : IsLocFrame Γ Θ F G K) (y : E) :
+    Continuous fun z ↦ K z y :=
+  h.continuous_kernel.comp (Continuous.prodMk_left y)
+
+/-- For an interpolating set the adjoint of the sampling matrix is bounded below in `ℓ^q`, where
+`q` is the dual exponent. -/
+private theorem exists_lpNorm_le_adjoint (h : IsLocFrame Γ Θ F G K) {Λ : Set E}
+    (hΛ : IsRelativelySeparated Λ) {p q : ℝ≥0∞} [ENNReal.HolderConjugate p q] (hp : 1 ≤ p)
+    (hq : 1 ≤ q) (hs : IsInterpolatingFor (rangeSpace F p) p Λ) :
+    ∃ C : ℝ≥0, ∀ c : Λ → ℂ, (Function.support c).Finite →
+      lpNorm q c ≤ C * lpNorm q fun γ : Γ ↦ ∑' l : Λ, conj (F γ l) * c l := by
+  obtain ⟨N, hF, -⟩ := h.exists_isLocFamily
+  have := hF.relSep.countable
+  obtain ⟨Ci, hCi⟩ := h.exists_coeff_of_isInterpolatingFor hΛ hp hs
+  refine ⟨Ci, fun c hc ↦ ?_⟩
+  set t := hc.toFinset
+  have ht : ∀ l ∉ t, c l = 0 := fun l hl ↦ by simpa [t] using hl
+  obtain ⟨a, -, ha1, hac⟩ := exists_lpNorm_le_enorm_sum (p := p) (q := q) c t ht
+  obtain ⟨b, hb, hbF⟩ := hCi a (ha1.trans_lt ENNReal.one_lt_top)
+  have hb1 : lpNorm p b ≤ Ci :=
+    hb.trans ((mul_le_mul' le_rfl ha1).trans_eq (mul_one _))
+  have hbM : ∀ γ, ‖b γ‖ₑ ≤ Ci := fun γ ↦ (le_lpE hp (fun γ ↦ ‖b γ‖ₑ) γ).trans hb1
+  set d : Γ → ℂ := fun γ ↦ ∑' l : Λ, conj (F γ l) * c l with hd
+  have hdt : ∀ γ, conj (d γ) = ∑ l ∈ t, conj (c l) * F γ l := fun γ ↦ by
+    simp only [hd]
+    rw [tsum_eq_sum (s := t) fun l hl ↦ by rw [ht l hl, mul_zero], map_sum]
+    exact Finset.sum_congr rfl fun l _ ↦ by
+      rw [map_mul, RingHomCompTriple.comp_apply, RingHom.id_apply, mul_comm]
+  have hsum : ∑ l ∈ t, conj (c l) * a l = ∑' γ, b γ * conj (d γ) := by
+    have h1 : ∀ γ, b γ * conj (d γ) = ∑ l ∈ t, conj (c l) * (b γ * F γ l) := fun γ ↦ by
+      rw [hdt, Finset.mul_sum]
+      exact Finset.sum_congr rfl fun l _ ↦ mul_left_comm _ _ _
+    simp only [h1]
+    rw [Summable.tsum_finsetSum fun (i : Λ) _ ↦ (hF.summable hbM (i : E)).mul_left (conj (c i))]
+    exact Finset.sum_congr rfl fun l _ ↦ by rw [tsum_mul_left, hbF]
+  refine hac.trans ?_
+  rw [hsum]
+  refine (enorm_tsum_mul_le_lpE (p := p) (q := q) hp hq b fun γ ↦ conj (d γ)).trans ?_
+  simp only [RCLike.eNorm_conj]
+  exact mul_le_mul' hb1 le_rfl
+
+/-- The kernels at the points of an interpolating set, seen in `L²`, satisfy the lower bound of a
+Riesz sequence. -/
+private theorem exists_riesz_kernel (h : IsLocFrame Γ Θ F G K) {Λ : Set E}
     (hΛ : IsRelativelySeparated Λ) {p : ℝ≥0∞} (hp : 1 ≤ p)
     (hs : IsInterpolatingFor (rangeSpace F p) p Λ) :
-    ∃ (W : E → ℝ≥0∞) (B : Λ → Λ → ℂ), amalgamNorm W < ∞ ∧ (∀ a b, ‖B a b‖ₑ ≤ W (a - b)) ∧
-      open scoped Classical in
-        (∀ a b : Λ, ∑' x : Λ, B a x * K x b = if a = b then 1 else 0) ∧
-          ∀ a b : Λ, ∑' x : Λ, K a x * B x b = if a = b then 1 else 0 := by
+    ∃ r : ℝ, 0 < r ∧ ∀ k : Λ → Lp ℂ 2 (volume : Measure E), (∀ l, k l =ᵐ[volume] fun z ↦ K z l) →
+      ∀ c : Λ →₀ ℂ, r * ∑ j ∈ c.support, ‖c j‖ ^ 2 ≤ ‖∑ j ∈ c.support, c j • k j‖ ^ 2 := by
   classical
   obtain ⟨N, hF, -⟩ := h.exists_isLocFamily
   obtain ⟨N', hN'⟩ := isRelativelySeparated_iff.1 hΛ
@@ -493,53 +563,112 @@ theorem exists_gram_inverse_of_isInterpolatingFor (h : IsLocFrame Γ Θ F G K) {
   have hΛ₀ : IsRelSep N₀ ((↑) : Λ → E) := fun z ↦
     (hN' z).trans (by exact_mod_cast le_max_right N N')
   have hΘ := h.amalgamNorm_lt_top
-  obtain ⟨Ci, hCi⟩ := h.exists_coeff_of_isInterpolatingFor hΛ hp hs
-  -- the dual exponent
   set q : ℝ≥0∞ := (1 - p⁻¹)⁻¹ with hqdef
   have : ENNReal.HolderConjugate p q := by
     rw [ENNReal.holderConjugate_iff, hqdef, inv_inv]
     exact add_tsub_cancel_of_le (ENNReal.inv_le_one.2 hp)
   have hq : 1 ≤ q := ENNReal.one_le_inv.2 tsub_le_self
-  -- the adjoint of the sampling matrix is bounded below in `ℓ^q`
-  have hlow : ∀ c : Λ → ℂ, (Function.support c).Finite →
-      lpNorm q c ≤ Ci * lpNorm q fun γ : Γ ↦ ∑' l : Λ, conj (F γ l) * c l := by
-    intro c hc
-    set t := hc.toFinset
-    have ht : ∀ l ∉ t, c l = 0 := fun l hl ↦ by simpa [t] using hl
-    obtain ⟨a, -, ha1, hac⟩ := exists_lpNorm_le_enorm_sum (p := p) (q := q) c t ht
-    obtain ⟨b, hb, hbF⟩ := hCi a (ha1.trans_lt ENNReal.one_lt_top)
-    have hb1 : lpNorm p b ≤ Ci :=
-      hb.trans ((mul_le_mul' le_rfl ha1).trans_eq (mul_one _))
-    have hbM : ∀ γ, ‖b γ‖ₑ ≤ Ci := fun γ ↦ (le_lpE hp (fun γ ↦ ‖b γ‖ₑ) γ).trans hb1
-    set d : Γ → ℂ := fun γ ↦ ∑' l : Λ, conj (F γ l) * c l with hd
-    have hdt : ∀ γ, conj (d γ) = ∑ l ∈ t, conj (c l) * F γ l := fun γ ↦ by
-      simp only [hd]
-      rw [tsum_eq_sum (s := t) fun l hl ↦ by rw [ht l hl, mul_zero], map_sum]
-      exact Finset.sum_congr rfl fun l _ ↦ by
-        rw [map_mul, RingHomCompTriple.comp_apply, RingHom.id_apply, mul_comm]
-    have hsum : ∑ l ∈ t, conj (c l) * a l = ∑' γ, b γ * conj (d γ) := by
-      have h1 : ∀ γ, b γ * conj (d γ) = ∑ l ∈ t, conj (c l) * (b γ * F γ l) := fun γ ↦ by
-        rw [hdt, Finset.mul_sum]
-        exact Finset.sum_congr rfl fun l _ ↦ mul_left_comm _ _ _
-      simp only [h1]
-      rw [Summable.tsum_finsetSum fun (i : Λ) _ ↦ (hF.summable hbM (i : E)).mul_left (conj (c i))]
-      exact Finset.sum_congr rfl fun l _ ↦ by rw [tsum_mul_left, hbF]
-    refine hac.trans ?_
-    rw [hsum]
-    refine (enorm_tsum_mul_le_lpE (p := p) (q := q) hp hq b fun γ ↦ conj (d γ)).trans ?_
-    simp only [RCLike.eNorm_conj]
-    exact mul_le_mul' hb1 le_rfl
+  obtain ⟨Ci, hlow⟩ := h.exists_lpNorm_le_adjoint (q := q) hΛ hp hq hs
   obtain ⟨Wa, hWa, hpt⟩ := exists_envelope_of_boundedBelow (E := E)
     (amalgamNorm_neg_lt_top hΘ) N₀ Ci
   obtain ⟨Cs, hCs⟩ := exists_lpE_tsum_sub_le (amalgamNorm_neg_lt_top hWa) N₀
   obtain ⟨Cb, hCb⟩ := h.symm.exists_coeff_le
-  -- the kernels at the points of `Λ` form a Riesz sequence
   have h2 : (1 : ℝ≥0∞) ≤ 2 := one_le_two
-  have hKfam : IsLocFamily N' ((↑) : Λ → E) Θ fun (l : Λ) z ↦ K z l :=
-    ⟨hN', hΘ, fun l z ↦ h.norm_kernel_le z l⟩
-  have hKc : ∀ l : Λ, Continuous fun z ↦ K z l := fun l ↦
-    h.continuous_kernel.comp (Continuous.prodMk_left (l : E))
-  have hKm : ∀ l : Λ, MemLp (fun z ↦ K z l) 2 volume := fun l ↦ hKfam.memLp hKc h2 l
+  set Cr : ℝ≥0 := Cs * Cb
+  have ha : (0 : ℝ) < 1 / ((Cr : ℝ) + 1) ^ 2 := by positivity
+  refine ⟨_, ha, fun k hk c ↦ ?_⟩
+  have hKfam := h.isLocFamily_kernel hN'
+  have hKm : ∀ l : Λ, MemLp (fun z ↦ K z l) 2 volume := fun l ↦
+    hKfam.memLp (fun l ↦ h.continuous_kernel_left l) h2 l
+  set S : Lp ℂ 2 (volume : Measure E) := ∑ j ∈ c.support, c j • k j with hSdef
+  have hSae : (S : E → ℂ) =ᵐ[volume] fun z ↦ ∑ j ∈ c.support, c j * K z j := by
+    have h1 : ∀ᵐ z, ∀ j ∈ c.support,
+        ((c j • k j : Lp ℂ 2 (volume : Measure E)) : E → ℂ) z = c j * K z j := by
+      rw [eventually_all_finset]
+      intro j _
+      filter_upwards [Lp.coeFn_smul (c j) (k j), hk j] with z h1 h3
+      rw [h1, Pi.smul_apply, smul_eq_mul, h3]
+    filter_upwards [Lp.coeFn_finsetSum c.support fun j ↦ c j • k j, h1] with z h3 h4
+    rw [hSdef, h3, Finset.sum_apply]
+    exact Finset.sum_congr rfl h4
+  set d : Γ → ℂ := fun γ ↦ ∑' l : Λ, conj (F γ l) * c l with hd
+  have hdS : ∀ γ : Γ, ∫ z, S z * conj (F γ z) = d γ := by
+    intro γ
+    have hint : ∀ j : Λ, Integrable fun z ↦ K z j * conj (F γ z) := fun j ↦
+      (hKm j).integrable_mul (hF.conj_family.memLp
+        (fun γ ↦ Complex.continuous_conj.comp (h.continuous_left γ)) h2 γ)
+    have h1 : ∀ j : Λ, ∫ z, K z j * conj (F γ z) = conj (F γ j) := fun j ↦ by
+      rw [h.reproduces_left γ j, ← integral_conj]
+      refine integral_congr_ae (ae_of_all _ fun z ↦ ?_)
+      dsimp only
+      rw [map_mul, ← h.kernel_conj (j : E) z]
+    calc ∫ z, S z * conj (F γ z)
+        = ∫ z, ∑ j ∈ c.support, c j * (K z j * conj (F γ z)) := by
+          refine integral_congr_ae ?_
+          filter_upwards [hSae] with z hz
+          rw [hz, Finset.sum_mul]
+          exact Finset.sum_congr rfl fun j _ ↦ mul_assoc _ _ _
+      _ = ∑ j ∈ c.support, c j * conj (F γ j) := by
+          rw [integral_finsetSum _ fun j _ ↦ (hint j).const_mul _]
+          exact Finset.sum_congr rfl fun j _ ↦ by rw [integral_const_mul, h1]
+      _ = d γ := by
+          simp only [hd]
+          rw [tsum_eq_sum (s := c.support) fun l hl ↦ by
+            rw [Finsupp.notMem_support_iff.1 hl, mul_zero]]
+          exact Finset.sum_congr rfl fun j _ ↦ mul_comm _ _
+  have hBessel : (lpE 2 fun γ ↦ ‖d γ‖ₑ) ≤ Cb * ‖S‖ₑ := by
+    have h1 := hCb 2 h2 (fun z ↦ S z) (Lp.aestronglyMeasurable S)
+    simp only [hdS] at h1
+    rwa [Lp.eNorm_def]
+  have hfin : (Function.support c).Finite := c.hasFiniteSupport
+  have hcb : lpNorm ∞ c < ∞ := by
+    rw [lpNorm_eq_lpE]
+    exact lpE_lt_top_of_finite_support le_top
+      (hfin.subset fun j hj ↦ by simpa using hj) fun j ↦ eNorm_ne_top
+  have hpoint := hpt ((↑) : Γ → E) ((↑) : Λ → E) hΓ₀ hΛ₀ (fun γ l ↦ conj (F γ l))
+    (fun γ l ↦ by
+      rw [RCLike.eNorm_conj, neg_sub]
+      exact h.norm_left_le γ l) q hq hlow c hcb
+  have hc2 : (lpE 2 fun l ↦ ‖c l‖ₑ) ≤ Cr * ‖S‖ₑ := by
+    have h1 := hCs ((↑) : Λ → E) ((↑) : Γ → E) hΛ₀ hΓ₀ 2 h2 fun γ ↦ ‖d γ‖ₑ
+    rw [ENNReal.coe_mul, mul_assoc]
+    refine le_trans (lpE_mono fun l ↦ ?_) (h1.trans (mul_le_mul' le_rfl hBessel))
+    refine (hpoint l).trans_eq (tsum_congr fun γ ↦ ?_)
+    rw [neg_sub]
+  have h3 : (lpE 2 fun l ↦ ‖c l‖ₑ) ^ (2 : ℝ) = ∑ j ∈ c.support, ‖c j‖ₑ ^ (2 : ℝ) := by
+    rw [lpE, ite_eq_right (ENNReal.ofNat_ne_top (n := 2))]
+    simp only [ENNReal.toReal_ofNat]
+    rw [← ENNReal.rpow_mul, one_div_mul_cancel two_ne_zero, ENNReal.rpow_one]
+    exact tsum_eq_sum fun l hl ↦ by
+      rw [Finsupp.notMem_support_iff.1 hl, eNorm_zero, ENNReal.zero_rpow_of_pos two_pos]
+  have h4 : ∑ j ∈ c.support, ‖c j‖ₑ ^ 2 ≤ (Cr * ‖S‖ₑ) ^ 2 := by
+    have := pow_le_pow_left hc2 2
+    simpa only [← ENNReal.rpow_two, h3] using this
+  have h5 : ∑ j ∈ c.support, ‖c j‖ ^ 2 ≤ ((Cr : ℝ) * ‖S‖) ^ 2 := by
+    simp only [eNorm_eq_nnNorm] at h4
+    have h7 : ∑ j ∈ c.support, ‖c j‖₊ ^ 2 ≤ (Cr * ‖S‖₊) ^ 2 := by exact_mod_cast h4
+    have h8 := NNReal.coe_le_coe.2 h7
+    simpa only [NNReal.coe_sum, NNReal.coe_pow, NNReal.coe_mul, coe_nnNorm] using h8
+  have h6 : ((Cr : ℝ) * ‖S‖) ^ 2 ≤ (((Cr : ℝ) + 1) * ‖S‖) ^ 2 :=
+    pow_le_pow_left₀ (mul_nonneg Cr.coe_nonneg (norm_nonneg _))
+      (mul_le_mul_of_nonneg_right (le_add_of_nonneg_right zero_le_one) (norm_nonneg _)) 2
+  rw [div_mul_eq_mul_div, one_mul, div_le_iff₀ (by positivity), mul_comm, ← mul_pow]
+  exact h5.trans h6
+
+/-- The key property of interpolating sets: the Gram matrix `K(a, b)` has a localized inverse. -/
+theorem exists_gram_inverse_of_isInterpolatingFor (h : IsLocFrame Γ Θ F G K) {Λ : Set E}
+    (hΛ : IsRelativelySeparated Λ) {p : ℝ≥0∞} (hp : 1 ≤ p)
+    (hs : IsInterpolatingFor (rangeSpace F p) p Λ) :
+    ∃ (W : E → ℝ≥0∞) (B : Λ → Λ → ℂ), amalgamNorm W < ∞ ∧ (∀ a b, ‖B a b‖ₑ ≤ W (a - b)) ∧
+      open scoped Classical in
+        (∀ a b : Λ, ∑' x : Λ, B a x * K x b = if a = b then 1 else 0) ∧
+          ∀ a b : Λ, ∑' x : Λ, K a x * B x b = if a = b then 1 else 0 := by
+  classical
+  obtain ⟨N, hN⟩ := isRelativelySeparated_iff.1 hΛ
+  have := hN.countable
+  have hΘ := h.amalgamNorm_lt_top
+  have hKm : ∀ l : Λ, MemLp (fun z ↦ K z l) 2 volume := fun l ↦
+    (h.isLocFamily_kernel hN).memLp (fun l ↦ h.continuous_kernel_left l) one_le_two l
   set k : Λ → Lp ℂ 2 (volume : Measure E) := fun l ↦ (hKm l).toLp _ with hk
   have hinner : ∀ i j : Λ, inner ℂ (k i) (k j) = K i j := by
     intro i j
@@ -552,89 +681,10 @@ theorem exists_gram_inverse_of_isInterpolatingFor (h : IsLocFrame Γ Θ F G K) {
   have hgram : ∀ i j : Λ, ‖inner ℂ (k i) (k j)‖ₑ ≤ Θ ((i : E) - j) := fun i j ↦ by
     rw [hinner]
     exact h.norm_kernel_le _ _
-  set Cr : ℝ≥0 := Cs * Cb
-  have hriesz : ∀ c : Λ →₀ ℂ, (1 / ((Cr : ℝ) + 1) ^ 2) * ∑ j ∈ c.support, ‖c j‖ ^ 2 ≤
-      ‖∑ j ∈ c.support, c j • k j‖ ^ 2 := by
-    intro c
-    set S : Lp ℂ 2 (volume : Measure E) := ∑ j ∈ c.support, c j • k j with hSdef
-    have hSae : (S : E → ℂ) =ᵐ[volume] fun z ↦ ∑ j ∈ c.support, c j * K z j := by
-      have h1 : ∀ᵐ z, ∀ j ∈ c.support,
-          ((c j • k j : Lp ℂ 2 (volume : Measure E)) : E → ℂ) z = c j * K z j := by
-        rw [eventually_all_finset]
-        intro j _
-        filter_upwards [Lp.coeFn_smul (c j) (k j), (hKm j).coeFn_toLp] with z h1 h3
-        rw [h1, Pi.smul_apply, smul_eq_mul, hk]
-        dsimp only
-        rw [h3]
-      filter_upwards [Lp.coeFn_finsetSum c.support fun j ↦ c j • k j, h1] with z h3 h4
-      rw [hSdef, h3, Finset.sum_apply]
-      exact Finset.sum_congr rfl h4
-    set d : Γ → ℂ := fun γ ↦ ∑' l : Λ, conj (F γ l) * c l with hd
-    have hdS : ∀ γ : Γ, ∫ z, S z * conj (F γ z) = d γ := by
-      intro γ
-      have hint : ∀ j : Λ, Integrable fun z ↦ K z j * conj (F γ z) := fun j ↦
-        (hKm j).integrable_mul (hF.conj_family.memLp
-          (fun γ ↦ Complex.continuous_conj.comp (h.continuous_left γ)) h2 γ)
-      have h1 : ∀ j : Λ, ∫ z, K z j * conj (F γ z) = conj (F γ j) := fun j ↦ by
-        rw [h.reproduces_left γ j, ← integral_conj]
-        refine integral_congr_ae (ae_of_all _ fun z ↦ ?_)
-        dsimp only
-        rw [map_mul, ← h.kernel_conj (j : E) z]
-      calc ∫ z, S z * conj (F γ z)
-          = ∫ z, ∑ j ∈ c.support, c j * (K z j * conj (F γ z)) := by
-            refine integral_congr_ae ?_
-            filter_upwards [hSae] with z hz
-            rw [hz, Finset.sum_mul]
-            exact Finset.sum_congr rfl fun j _ ↦ mul_assoc _ _ _
-        _ = ∑ j ∈ c.support, c j * conj (F γ j) := by
-            rw [integral_finsetSum _ fun j _ ↦ (hint j).const_mul _]
-            exact Finset.sum_congr rfl fun j _ ↦ by rw [integral_const_mul, h1]
-        _ = d γ := by
-            simp only [hd]
-            rw [tsum_eq_sum (s := c.support) fun l hl ↦ by
-              rw [Finsupp.notMem_support_iff.1 hl, mul_zero]]
-            exact Finset.sum_congr rfl fun j _ ↦ mul_comm _ _
-    have hBessel : (lpE 2 fun γ ↦ ‖d γ‖ₑ) ≤ Cb * ‖S‖ₑ := by
-      have h1 := hCb 2 h2 (fun z ↦ S z) (Lp.aestronglyMeasurable S)
-      simp only [hdS] at h1
-      rwa [Lp.eNorm_def]
-    have hfin : (Function.support c).Finite := c.hasFiniteSupport
-    have hcb : lpNorm ∞ c < ∞ := by
-      rw [lpNorm_eq_lpE]
-      exact lpE_lt_top_of_finite_support le_top
-        (hfin.subset fun j hj ↦ by simpa using hj) fun j ↦ eNorm_ne_top
-    have hpoint := hpt ((↑) : Γ → E) ((↑) : Λ → E) hΓ₀ hΛ₀ (fun γ l ↦ conj (F γ l))
-      (fun γ l ↦ by
-        rw [RCLike.eNorm_conj, neg_sub]
-        exact h.norm_left_le γ l) q hq hlow c hcb
-    have hc2 : (lpE 2 fun l ↦ ‖c l‖ₑ) ≤ Cr * ‖S‖ₑ := by
-      have h1 := hCs ((↑) : Λ → E) ((↑) : Γ → E) hΛ₀ hΓ₀ 2 h2 fun γ ↦ ‖d γ‖ₑ
-      rw [ENNReal.coe_mul, mul_assoc]
-      refine le_trans (lpE_mono fun l ↦ ?_) (h1.trans (mul_le_mul' le_rfl hBessel))
-      refine (hpoint l).trans_eq (tsum_congr fun γ ↦ ?_)
-      rw [neg_sub]
-    have h3 : (lpE 2 fun l ↦ ‖c l‖ₑ) ^ (2 : ℝ) = ∑ j ∈ c.support, ‖c j‖ₑ ^ (2 : ℝ) := by
-      rw [lpE, ite_eq_right (ENNReal.ofNat_ne_top (n := 2))]
-      simp only [ENNReal.toReal_ofNat]
-      rw [← ENNReal.rpow_mul, one_div_mul_cancel two_ne_zero, ENNReal.rpow_one]
-      exact tsum_eq_sum fun l hl ↦ by
-        rw [Finsupp.notMem_support_iff.1 hl, eNorm_zero, ENNReal.zero_rpow_of_pos two_pos]
-    have h4 : ∑ j ∈ c.support, ‖c j‖ₑ ^ 2 ≤ (Cr * ‖S‖ₑ) ^ 2 := by
-      have := pow_le_pow_left hc2 2
-      simpa only [← ENNReal.rpow_two, h3] using this
-    have h5 : ∑ j ∈ c.support, ‖c j‖ ^ 2 ≤ ((Cr : ℝ) * ‖S‖) ^ 2 := by
-      simp only [eNorm_eq_nnNorm] at h4
-      have h7 : ∑ j ∈ c.support, ‖c j‖₊ ^ 2 ≤ (Cr * ‖S‖₊) ^ 2 := by exact_mod_cast h4
-      have h8 := NNReal.coe_le_coe.2 h7
-      simpa only [NNReal.coe_sum, NNReal.coe_pow, NNReal.coe_mul, coe_nnNorm] using h8
-    have h6 : ((Cr : ℝ) * ‖S‖) ^ 2 ≤ (((Cr : ℝ) + 1) * ‖S‖) ^ 2 :=
-      pow_le_pow_left₀ (mul_nonneg Cr.coe_nonneg (norm_nonneg _))
-        (mul_le_mul_of_nonneg_right (le_add_of_nonneg_right zero_le_one) (norm_nonneg _)) 2
-    rw [div_mul_eq_mul_div, one_mul, div_le_iff₀ (by positivity), mul_comm, ← mul_pow]
-    exact h5.trans h6
-  have ha : (0 : ℝ) < 1 / ((Cr : ℝ) + 1) ^ 2 := by positivity
-  obtain ⟨W, hW, hinv⟩ := exists_localized_inverse (E := E) hΘ N' ha
-  obtain ⟨B, hBle, hBsym, hB⟩ := hinv ((↑) : Λ → E) hN' k hgram hriesz
+  obtain ⟨r, ha, hriesz⟩ := h.exists_riesz_kernel hΛ hp hs
+  obtain ⟨W, hW, hinv⟩ := exists_localized_inverse (E := E) hΘ N ha
+  obtain ⟨B, hBle, hBsym, hB⟩ := hinv ((↑) : Λ → E) hN k hgram
+    (hriesz k fun l ↦ (hKm l).coeFn_toLp)
   have hKB : ∀ a b : Λ, ∑' x : Λ, K a x * B x b = if a = b then 1 else 0 := fun a b ↦ by
     have h1 : ∑' x : Λ, K a x * B x b = ∑' x : Λ, inner ℂ (k a) (k x) * B x b :=
       tsum_congr fun x ↦ by rw [hinner]
@@ -662,10 +712,8 @@ theorem exists_lagrange_of_isInterpolatingFor (h : IsLocFrame Γ Θ F G K) {Λ :
   obtain ⟨W, B, hW, hBle, -, hKB⟩ := h.exists_gram_inverse_of_isInterpolatingFor hΛ hp hs
   obtain ⟨C, hC⟩ := exists_forall_le_of_amalgamNorm_lt_top hW
   obtain ⟨V, hV, hcomp⟩ := exists_tsum_mul_le (E := E) hΘ hW N
-  have hKfam : IsLocFamily N ((↑) : Λ → E) Θ fun (b : Λ) z ↦ K z b :=
-    ⟨hN, hΘ, fun b z ↦ h.norm_kernel_le z b⟩
-  have hKc : ∀ b : Λ, Continuous fun z ↦ K z b := fun b ↦
-    h.continuous_kernel.comp (Continuous.prodMk_left (b : E))
+  have hKfam := h.isLocFamily_kernel hN
+  have hKc : ∀ b : Λ, Continuous fun z ↦ K z b := fun b ↦ h.continuous_kernel_left b
   have hBM : ∀ a b : Λ, ‖B b a‖ₑ ≤ C := fun a b ↦ (hBle b a).trans (hC _)
   set l : Λ → E → ℂ := fun a x ↦ ∑' b : Λ, B b a * K x b
   have hle : ∀ a x, ‖l a x‖ₑ ≤ V (x - a) := fun a x ↦ by
@@ -767,16 +815,65 @@ theorem exists_subseq_tendstoLocallyUniformly (h : IsLocFrame Γ Θ F G K) {f : 
   exact le_of_tendsto (hconv.tendstoLocallyUniformlyOn.tendsto_at (mem_univ x)).norm
     (Eventually.of_forall fun j ↦ hC _ x)
 
-/-- **Lemma 7.4.** Weak convergence of `f_j` in `σ(V^∞, V¹)` and `x_j → x` imply
-`f_j(x_j) → f(x)`. -/
-theorem tendsto_apply_of_weak (h : IsLocFrame Γ Θ F G K) {f : ℕ → E → ℂ} {f₀ : E → ℂ}
-    (hf : ∀ j, f j ∈ rangeSpace F ∞) (hf₀ : f₀ ∈ rangeSpace F ∞)
-    (hw : ∀ g ∈ rangeSpace F 1,
-      Tendsto (fun j ↦ ∫ x, f j x * conj (g x)) atTop (𝓝 (∫ x, f₀ x * conj (g x))))
-    {x : ℕ → E} {x₀ : E} (hx : Tendsto x atTop (𝓝 x₀)) :
-    Tendsto (fun j ↦ f j (x j)) atTop (𝓝 (f₀ x₀)) := by
+/-- The pairing of a function of `V^∞` with a synthesized function of `V^1` is computed on the
+coefficients. -/
+private theorem integral_mul_conj_synthesis (h : IsLocFrame Γ Θ F G K) {f : E → ℂ}
+    (hf : f ∈ rangeSpace F ∞) {b : Γ → ℂ} (hb : ∑' γ, ‖b γ‖ₑ ≠ ∞) :
+    ∫ x, f x * conj (∑' γ, b γ * F γ x) =
+      ∑' γ, conj (b γ) * ∫ x, f x * conj (F γ x) := by
+  obtain ⟨N, hF, -⟩ := h.exists_isLocFamily
+  have := hF.relSep.countable
+  have hcont := ((h.mem_rangeSpace_iff le_top).1 hf).1
+  have hm : ∀ γ : Γ, AEStronglyMeasurable
+      (fun x ↦ conj (b γ) * (f x * conj (F γ x))) volume := fun γ ↦
+    (hcont.aestronglyMeasurable.mul (Complex.continuous_conj.comp
+      (h.continuous_left γ)).aestronglyMeasurable).const_mul _
+  have hfin : ∑' γ : Γ, ∫⁻ x, ‖conj (b γ) * (f x * conj (F γ x))‖ₑ ≠ ∞ := by
+    obtain ⟨c, hc, hfc⟩ := hf
+    obtain ⟨CS, hCS⟩ := exists_sup1_bounds h.amalgamNorm_lt_top N
+    have hfb : ∀ x, ‖f x‖ₑ ≤ lpNorm ∞ c * CS := fun x ↦ by
+      rw [hfc]
+      refine (hF.enorm_tsum_le c x).trans ?_
+      refine (tsum_le_tsum fun γ ↦ mul_le_mul' le_rfl
+        (le_lpE le_top (fun γ ↦ ‖c γ‖ₑ) γ)).trans ?_
+      rw [ENNReal.tsum_mul_right, mul_comm]
+      exact mul_le_mul' le_rfl ((hCS _ hF.relSep).1 x)
+    refine ne_top_of_le_ne_top (b := (∑' γ, ‖b γ‖ₑ) * (lpNorm ∞ c * CS * amalgamNorm Θ))
+      (ENNReal.mul_ne_top ?_ (ENNReal.mul_ne_top
+        (ENNReal.mul_ne_top hc.ne ENNReal.coe_ne_top) h.amalgamNorm_lt_top.ne)) ?_
+    · exact hb
+    rw [← ENNReal.tsum_mul_right]
+    refine tsum_le_tsum fun γ ↦ ?_
+    have h4 : (∫⁻ x, ‖conj (b γ) * (f x * conj (F γ x))‖ₑ) =
+        ‖b γ‖ₑ * ∫⁻ x, ‖f x * conj (F γ x)‖ₑ := by
+      simp only [eNorm_mul (conj (b γ)), RCLike.eNorm_conj (b γ)]
+      exact lintegral_const_mul' _ _ eNorm_ne_top
+    rw [h4]
+    refine mul_le_mul' le_rfl ?_
+    refine (lintegral_mono (g := fun x ↦ lpNorm ∞ c * CS * sup1 Θ (x - γ)) fun x ↦ ?_).trans ?_
+    · rw [eNorm_mul, RCLike.eNorm_conj]
+      exact mul_le_mul' (hfb x) (hF.le_sup1' γ x)
+    rw [lintegral_const_mul' _ _ (ENNReal.mul_ne_top hc.ne ENNReal.coe_ne_top),
+      lintegral_sub_right_eq_self (sup1 Θ) (γ : E), ← amalgamNorm_eq]
+  calc ∫ x, f x * conj (∑' γ, b γ * F γ x)
+      = ∫ x, ∑' γ, conj (b γ) * (f x * conj (F γ x)) := by
+        refine integral_congr_ae (ae_of_all _ fun x ↦ ?_)
+        dsimp only
+        rw [Complex.conj_tsum, ← tsum_mul_left]
+        exact tsum_congr fun γ ↦ by
+          rw [map_mul]
+          ring
+    _ = ∑' γ, ∫ x, conj (b γ) * (f x * conj (F γ x)) := integral_tsum hm hfin
+    _ = ∑' γ, conj (b γ) * ∫ x, f x * conj (F γ x) := tsum_congr fun γ ↦ integral_const_mul _ _
+
+/-- Uniform boundedness: if the pairings of a sequence of `V^∞` with every function of `V^1` are
+bounded, the coefficients of the sequence are uniformly bounded. -/
+private theorem exists_coeff_bound_of_weak (h : IsLocFrame Γ Θ F G K) {f : ℕ → E → ℂ}
+    (hf : ∀ j, f j ∈ rangeSpace F ∞)
+    (hw : ∀ g ∈ rangeSpace F 1, ∃ B : ℝ, ∀ j, ‖∫ x, f j x * conj (g x)‖ ≤ B) :
+    ∃ C : ℝ≥0, ∀ j γ, ‖∫ x, f j x * conj (F γ x)‖ ≤ C := by
   classical
-  obtain ⟨N, hF, hG⟩ := h.exists_isLocFamily
+  obtain ⟨N, hF, -⟩ := h.exists_isLocFamily
   have := hF.relSep.countable
   let : MeasurableSpace Γ := ⊤
   have : Fact ((1 : ℝ≥0∞) ≤ 1) := ⟨le_rfl⟩
@@ -804,7 +901,7 @@ theorem tendsto_apply_of_weak (h : IsLocFrame Γ Θ F G K) {f : ℕ → E → �
     exact mul_le_mul' (hD j γ) le_rfl
   have hs : ∀ (b : Lp ℂ 1 (Measure.count : Measure Γ)) (j : ℕ),
       Summable fun γ ↦ b γ * conj (d (f j) γ) := fun b j ↦
-    summable_of_tsum_enorm_ne_top (ne_top_of_le_ne_top (ENNReal.mul_ne_top ENNReal.coe_ne_top
+    Summable.of_eNorm (ne_top_of_le_ne_top (ENNReal.mul_ne_top ENNReal.coe_ne_top
       (by rw [← ofReal_norm]; exact ENNReal.ofReal_ne_top)) (hbsum b j))
   let ψ₀ : ℕ → Lp ℂ 1 (Measure.count : Measure Γ) →ₗ[ℂ] ℂ := fun j ↦
     { toFun := fun b ↦ ∑' γ, b γ * conj (d (f j) γ)
@@ -832,55 +929,16 @@ theorem tendsto_apply_of_weak (h : IsLocFrame Γ Θ F G K) {f : ℕ → E → �
       exact ENNReal.ofReal_lt_top
     have hψ : ∀ j, ψ j b = conj (∫ x, f j x * conj (g x)) := by
       intro j
-      have hm : ∀ γ : Γ, AEStronglyMeasurable
-          (fun x ↦ conj (b γ) * (f j x * conj (F γ x))) volume := fun γ ↦
-        ((hmem j).1.aestronglyMeasurable.mul (Complex.continuous_conj.comp
-          (h.continuous_left γ)).aestronglyMeasurable).const_mul _
-      have hfin : ∑' γ : Γ, ∫⁻ x, ‖conj (b γ) * (f j x * conj (F γ x))‖ₑ ≠ ∞ := by
-        obtain ⟨c, hc, hfc⟩ := hf j
-        obtain ⟨CS, hCS⟩ := exists_sup1_bounds h.amalgamNorm_lt_top N
-        have hfb : ∀ x, ‖f j x‖ₑ ≤ lpNorm ∞ c * CS := fun x ↦ by
-          rw [hfc]
-          refine (hF.enorm_tsum_le c x).trans ?_
-          refine (tsum_le_tsum fun γ ↦ mul_le_mul' le_rfl
-            (le_lpE le_top (fun γ ↦ ‖c γ‖ₑ) γ)).trans ?_
-          rw [ENNReal.tsum_mul_right, mul_comm]
-          exact mul_le_mul' le_rfl ((hCS _ hF.relSep).1 x)
-        refine ne_top_of_le_ne_top (b := (∑' γ, ‖b γ‖ₑ) * (lpNorm ∞ c * CS * amalgamNorm Θ))
-          (ENNReal.mul_ne_top ?_ (ENNReal.mul_ne_top
-            (ENNReal.mul_ne_top hc.ne ENNReal.coe_ne_top) h.amalgamNorm_lt_top.ne)) ?_
-        · rw [hbnorm, ← ofReal_norm]
-          exact ENNReal.ofReal_ne_top
-        rw [← ENNReal.tsum_mul_right]
-        refine tsum_le_tsum fun γ ↦ ?_
-        have h4 : (∫⁻ x, ‖conj (b γ) * (f j x * conj (F γ x))‖ₑ) =
-            ‖b γ‖ₑ * ∫⁻ x, ‖f j x * conj (F γ x)‖ₑ := by
-          simp only [eNorm_mul (conj (b γ)), RCLike.eNorm_conj (b γ)]
-          exact lintegral_const_mul' _ _ eNorm_ne_top
-        rw [h4]
-        refine mul_le_mul' le_rfl ?_
-        refine (lintegral_mono (g := fun x ↦ lpNorm ∞ c * CS * sup1 Θ (x - γ)) fun x ↦ ?_).trans ?_
-        · rw [eNorm_mul, RCLike.eNorm_conj]
-          exact mul_le_mul' (hfb x) (hF.le_sup1' γ x)
-        rw [lintegral_const_mul' _ _ (ENNReal.mul_ne_top hc.ne ENNReal.coe_ne_top),
-          lintegral_sub_right_eq_self (sup1 Θ) (γ : E), ← amalgamNorm_eq]
-      have h1 : ∫ x, f j x * conj (g x) = ∑' γ, conj (b γ) * d (f j) γ := by
-        calc ∫ x, f j x * conj (g x) = ∫ x, ∑' γ, conj (b γ) * (f j x * conj (F γ x)) := by
-              refine integral_congr_ae (ae_of_all _ fun x ↦ ?_)
-              dsimp only [hgdef]
-              rw [Complex.conj_tsum, ← tsum_mul_left]
-              exact tsum_congr fun γ ↦ by
-                rw [map_mul]
-                ring
-          _ = ∑' γ, ∫ x, conj (b γ) * (f j x * conj (F γ x)) := integral_tsum hm hfin
-          _ = ∑' γ, conj (b γ) * d (f j) γ := tsum_congr fun γ ↦ integral_const_mul _ _
-      rw [h1, Complex.conj_tsum]
+      have hb : ∑' γ, ‖b γ‖ₑ ≠ ∞ := by
+        rw [hbnorm, ← ofReal_norm]
+        exact ENNReal.ofReal_ne_top
+      rw [hgdef, h.integral_mul_conj_synthesis (hf j) hb, Complex.conj_tsum]
       exact tsum_congr fun γ ↦ by
         rw [map_mul, RingHomCompTriple.comp_apply, RingHom.id_apply]
-    obtain ⟨C, hC⟩ := (hw g hg).norm.bddAbove_range
+    obtain ⟨C, hC⟩ := hw g hg
     refine ⟨C, fun j ↦ ?_⟩
     rw [hψ, RCLike.norm_conj]
-    exact hC (mem_range_self j)
+    exact hC j
   obtain ⟨C, hC⟩ := banach_steinhaus hpw
   have hδ : ∀ γ : Γ, MemLp (Pi.single γ (1 : ℂ) : Γ → ℂ) 1 Measure.count ∧
       (lpE 1 fun i ↦ ‖(Pi.single γ (1 : ℂ) : Γ → ℂ) i‖ₑ) = 1 := by
@@ -891,35 +949,61 @@ theorem tendsto_apply_of_weak (h : IsLocFrame Γ Θ F G K) {f : ℕ → E → �
       rw [tsum_eq_single γ fun i hi ↦ by rw [Pi.single_eq_of_ne hi, eNorm_zero],
         Pi.single_eq_same, eNorm_one]
     exact ⟨memLp_count le_rfl (h1.trans_lt ENNReal.one_lt_top), h1⟩
-  have hdC : ∀ j γ, ‖d (f j) γ‖ ≤ C.toNNReal := by
-    intro j γ
-    set e := (hδ γ).1.toLp _
-    have he := Measure.ae_count_iff.1 (hδ γ).1.coeFn_toLp
-    have h1 : ψ j e = conj (d (f j) γ) := by
-      change (∑' i, e i * conj (d (f j) i)) = _
-      rw [tsum_eq_single γ fun i hi ↦ by
-        rw [he, Pi.single_eq_of_ne hi, zero_mul], he, Pi.single_eq_same, one_mul]
-    have h2 : ‖e‖ = 1 := by
-      have h3 : ‖e‖ₑ = 1 := by
-        rw [enorm_Lp_count]
-        simp only [e, he]
-        exact (hδ γ).2
-      rw [← toReal_eNorm, h3, ENNReal.toReal_one]
-    have h3 := (ψ j).le_opNorm e
-    rw [h1, h2, mul_one, RCLike.norm_conj] at h3
-    exact h3.trans ((hC j).trans (Real.le_coe_toNNReal C))
+  refine ⟨C.toNNReal, fun j γ ↦ ?_⟩
+  change ‖d (f j) γ‖ ≤ _
+  set e := (hδ γ).1.toLp _
+  have he := Measure.ae_count_iff.1 (hδ γ).1.coeFn_toLp
+  have h1 : ψ j e = conj (d (f j) γ) := by
+    change (∑' i, e i * conj (d (f j) i)) = _
+    rw [tsum_eq_single γ fun i hi ↦ by
+      rw [he, Pi.single_eq_of_ne hi, zero_mul], he, Pi.single_eq_same, one_mul]
+  have h2 : ‖e‖ = 1 := by
+    have h3 : ‖e‖ₑ = 1 := by
+      rw [enorm_Lp_count]
+      simp only [e, he]
+      exact (hδ γ).2
+    rw [← toReal_eNorm, h3, ENNReal.toReal_one]
+  have h3 := (ψ j).le_opNorm e
+  rw [h1, h2, mul_one, RCLike.norm_conj] at h3
+  exact h3.trans ((hC j).trans (Real.le_coe_toNNReal C))
+
+/-- **Lemma 7.4.** Weak convergence of `f_j` in `σ(V^∞, V¹)` and `x_j → x` imply
+`f_j(x_j) → f(x)`. -/
+theorem tendsto_apply_of_weak (h : IsLocFrame Γ Θ F G K) {f : ℕ → E → ℂ} {f₀ : E → ℂ}
+    (hf : ∀ j, f j ∈ rangeSpace F ∞) (hf₀ : f₀ ∈ rangeSpace F ∞)
+    (hw : ∀ g ∈ rangeSpace F 1,
+      Tendsto (fun j ↦ ∫ x, f j x * conj (g x)) atTop (𝓝 (∫ x, f₀ x * conj (g x))))
+    {x : ℕ → E} {x₀ : E} (hx : Tendsto x atTop (𝓝 x₀)) :
+    Tendsto (fun j ↦ f j (x j)) atTop (𝓝 (f₀ x₀)) := by
+  classical
+  obtain ⟨N, hF, hG⟩ := h.exists_isLocFamily
+  have := hF.relSep.countable
+  obtain ⟨C, hdC⟩ := h.exists_coeff_bound_of_weak hf fun g hg ↦ by
+    obtain ⟨B, hB⟩ := (hw g hg).norm.bddAbove_range
+    exact ⟨B, fun j ↦ hB (mem_range_self j)⟩
+  obtain ⟨C₁, hC₁⟩ := h.symm.exists_coeff_le
+  set d : (E → ℂ) → Γ → ℂ := fun u γ ↦ ∫ x, u x * conj (F γ x)
+  have hdfin : ∀ u : E → ℂ, Continuous u → eLpNorm u ∞ volume < ∞ →
+      ∃ D : ℝ≥0, ∀ γ, ‖d u γ‖ₑ ≤ D := by
+    intro u hu hfin
+    have h1 : (lpE ∞ fun γ ↦ ‖d u γ‖ₑ) < ∞ :=
+      (hC₁ ∞ le_top u hu.aestronglyMeasurable).trans_lt
+        (ENNReal.mul_lt_top ENNReal.coe_lt_top hfin)
+    refine ⟨(lpE ∞ fun γ ↦ ‖d u γ‖ₑ).toNNReal, fun γ ↦ ?_⟩
+    rw [ENNReal.coe_toNNReal h1.ne]
+    exact le_lpE le_top (fun γ ↦ ‖d u γ‖ₑ) γ
   have hmem₀ := (h.mem_rangeSpace_iff le_top).1 hf₀
   obtain ⟨D₀, hD₀⟩ := hdfin f₀ hmem₀.1 hmem₀.2.1
-  set M : ℝ≥0 := max C.toNNReal D₀
+  set M : ℝ≥0 := max C D₀
   have hdM : ∀ j γ, ‖d (f j) γ‖ ≤ M := fun j γ ↦
-    (hdC j γ).trans (by exact_mod_cast le_max_left C.toNNReal D₀)
+    (hdC j γ).trans (by exact_mod_cast le_max_left C D₀)
   have hd₀M : ∀ γ, ‖d f₀ γ‖ ≤ M := by
     intro γ
     have h1 : ‖d f₀ γ‖₊ ≤ D₀ := by
       have := hD₀ γ
       rw [eNorm_eq_nnNorm] at this
       exact_mod_cast this
-    exact (show ‖d f₀ γ‖ ≤ D₀ from h1).trans (by exact_mod_cast le_max_right C.toNNReal D₀)
+    exact (show ‖d f₀ γ‖ ≤ D₀ from h1).trans (by exact_mod_cast le_max_right C D₀)
   have hlim : ∀ γ, Tendsto (fun j ↦ d (f j) γ) atTop (𝓝 (d f₀ γ)) := fun γ ↦ by
     refine hw (F γ) ((h.mem_rangeSpace_iff le_rfl).2 ⟨h.continuous_left γ, ?_,
       h.reproduces_left γ⟩)
@@ -947,7 +1031,7 @@ theorem isInterpolatingFor_of_isInterpolatingFor (h : IsLocFrame Γ Θ F G K) {�
     (hs : IsInterpolatingFor (rangeSpace F p) p Λ) :
     IsInterpolatingFor (rangeSpace F q) q Λ := by
   obtain ⟨W, l, hW, hl, hlW, hl1⟩ := h.exists_lagrange_of_isInterpolatingFor hΛ hp hs
-  exact h.isInterpolatingFor_of_lagrange hΛ hW (fun a ↦ h.rangeSpace_mono le_rfl le_top (hl a))
+  exact h.isInterpolatingFor_of_lagrange hΛ hW (fun a ↦ rangeSpace_mono le_rfl le_top (hl a))
     hlW hl1 hq
 
 end IsLocFrame

@@ -57,25 +57,26 @@ Let `T : H → ℓ²(J)`, `(Tf)_j = ⟪k_j, f⟫`. Bounded: `‖∑ c_j k_j‖²
 `exists_localized_inverse`: `‖T*c‖² ≥ a‖c‖²` on finite `c`, so on `ℓ²`; `⟪Gc,c⟫ ≥ a‖c‖²`; `G` invertible, `‖Gc‖ ≥ a‖c‖`; M02 gives `B = G⁻¹` with `|B_jm| ≤ W(y_m-y_j)`.
 
 # M04 Abstract/Frame
+Files: `Frame.lean` (statements of Section 7.2 and Theorem 7.5), `Frame/Series.lean` (`lpE`, Schur bounds, series of localized functions: `IsLocFamily`), `Frame/Duality.lean` (Hölder and its sharpness), `Frame/Wiener.lean` (Theorem 7.1), `Frame/DualFrame.lean` (`IsLocFrame`).
 `Θ`, `W` need not be measurable: in every integral or `L^p` norm replace them by `sup1 Θ`, `sup1 W` (`le_sup1`, `measurable_sup1`, `exists_amalgamNorm_sup1_le`). The same in M07.
 `kernel_conj`: `kernel_eq` and `kernel_eq'`. `continuous_kernel`: `|F_γ(x)| ≤ sup1 Θ (x₀-γ)` on `ball x₀ 1`, `|G_γ| ≤ C`, dominated series. `integral_kernel_mul_kernel`: `kernel_eq` in the second factor, `reproduces_left`, Fubini.
 * `exists_boundedBelow_range` (Theorem 7.1): as in the paper, `Ã c = ((AP)c, (I-P)c)`; index type `Λ ⊕ Γ` with positions in `E` (M02 allows repeated positions, so the lift to `ℝ^{d+1}` is not needed).
   Relative separation of the sum family `≤ 2N`; envelope `1_{ball 0 1} + Θ + W`, `W` from `exists_tsum_mul_le`. For finitely supported `c`: `‖c‖_p ≤ ‖Pc‖_p + ‖(I-P)c‖_p ≤ (K+1)‖Ãc‖_p`.
-  Apply the pointwise estimate to the bounded sequence `Pc`, `c ∈ ℓ^q ⊆ ℓ^∞`: `(I-P)Pc = 0` (associativity by absolute convergence), `(AP)(Pc) = A(Pc)`. Then Schur in `ℓ^q`.
+  The pointwise estimate is `exists_envelope_range` (the lower bound for `Ã` is `lpNorm_le_of_range`). Apply it to the bounded sequence `Pc`, `c ∈ ℓ^q ⊆ ℓ^∞`: `(I-P)Pc = 0` (associativity by absolute convergence), `(AP)(Pc) = A(Pc)`. Then Schur in `ℓ^q`.
 * `exists_isLocFrame`: `H = V` (closed, so complete), `k_γ` = class of `F_γ`. `|⟪k_i,k_j⟫| ≤ ∫Θ(x-i)Θ(x-j)dx ≤ W(i-j)` (`exists_lintegral_mul_le`, with reflections). M03 gives `B`.
   `G_γ(x) = ∑_i F_i(x) B_iγ`, `K(x,z) = ∑_{i,j} F_i(x) B_ij conj(F_j(z))`; envelopes by `exists_tsum_mul_le`; continuity: locally uniform convergence (`continuous_tsum` on balls with the bound `sup1 Θ`).
-  `⟪h,f⟫ = ∑∑…` for `h, f ∈ V` gives `f = ∫K(·,z)f(z)dz` a.e. (test against `h ∈ V` and against `h ∈ V^⊥`, both sides in `V`); for `f = F_γ` both sides are continuous, so everywhere.
+  For `f ∈ V` put `d = B·(⟪k_j,f⟫)_j`; the series `∑ d_i k_i` converges in `L²` to an element of `V` which by `⟪h,f⟫ = ∑∑…` has the same inner products as `f`, so `f = ∑ d_iF_i = ∫K(·,z)f(z)dz` a.e. (`exists_coeff_of_mem`); for `f = F_γ` both sides are continuous, so everywhere (`reproduces_of_coeff`).
   `V` is a complex subspace, order of `inner`: conjugate-linear in the first variable.
 * `mem_rangeSpace_iff`: (→) `f = ∑ c_γ F_γ`, Schur `eLpNorm_tsum_mul_le`, Fubini. (←) `c_γ = ∫ f conj G_γ`, `lpE_lintegral_mul_le`, `f = ∫K f = ∑ c_γ F_γ`.
-* `rangeSpace_mono`: `ℓ^p ⊆ ℓ^q`.
+* `SD.rangeSpace_mono` (not in the namespace `IsLocFrame`, no frame hypothesis): `ℓ^p ⊆ ℓ^q`.
 * `exists_lpNorm_restrict_le`: `f(λ) = ∑ c_γ F_γ(λ)` with `c_γ = ∫ f conj G_γ`; two Schur tests; constant independent of `p`.
 * sampling envelope: matrices `A_{λγ} = F_γ(λ)`, `P_{γγ'} = ∫ F_γ' conj G_γ` (idempotent: `∑_μ P_{γμ}P_{μγ'} = ∫(K F_γ') conj G_γ`). `Pc = (⟪·⟫)` of `f = ∑c_γF_γ`, `APc = f|Λ`, `‖Pc‖_p ≤ C‖f‖_p ≤ C'‖f|Λ‖_p`.
-  Use the pointwise estimate from the proof of 7.1 (state it as a separate lemma `|(Pc)_γ| ≤ ∑_λ W(λ-γ)|(A P c)_λ|` for bounded `c`), then `|f(x)| ≤ ∑_γ Θ(x-γ)|(Pc)_γ|` and `exists_tsum_mul_le`.
+  `exists_envelope_range` bounds the coefficients of `f ∈ V^∞` by its values on `Λ` (`exists_envelope_coeff`), then `|f(x)| ≤ ∑_γ Θ(x-γ)|(Pc)_γ|` and `exists_tsum_mul_le`.
 * `isSamplingFor_of_envelope`: Schur, and `exists_lpNorm_restrict_le`; `V^q ⊆ V^∞`.
-* Gram inverse: by the open mapping theorem (or the Baire argument of M08) interpolation has a constant: `a = f|Λ`, `‖b‖_{ℓ^p} ≤ C‖a‖_p`, `f = ∑ b_γF_γ`. For `c` finitely supported on `Λ`,
-  `‖c‖_{p'} = sup |∑ a_λ conj c_λ|` over `‖a‖_p ≤ 1` finitely supported `= sup |∑_γ b_γ conj(∑_λ conj F_γ(λ) c_λ)| ≤ C‖A* c‖_{p'}`, `A*_{γλ} = conj F_γ(λ)`. M02 for `A*`, then Schur: `‖c‖₂ ≤ C‖A*c‖₂`.
-  With the frame bounds, `⟪𝒢c,c⟫ = ‖∑ c_λ K_λ‖² ≥ C⁻¹ ∑_γ |⟪F_γ, ∑c_λK_λ⟫|² = C⁻¹‖A*c‖²` where `𝒢_{λμ} = K(λ,μ)`, `K_λ = K(·,λ)`, `⟪K_λ,K_μ⟫ = K(λ,μ)`. (The bound `∑|⟪f,F_γ⟫|² ≤ C‖f‖²` is Schur.) M03 `exists_localized_inverse`, `H = L²`.
+* Gram inverse: by the open mapping theorem interpolation has a constant (`exists_coeff_of_isInterpolatingFor`): `a = f|Λ`, `‖b‖_{ℓ^p} ≤ C‖a‖_p`, `f = ∑ b_γF_γ`. For `c` finitely supported on `Λ`,
+  `‖c‖_{p'} = sup |∑ a_λ conj c_λ|` over `‖a‖_p ≤ 1` finitely supported `= sup |∑_γ b_γ conj(∑_λ conj F_γ(λ) c_λ)| ≤ C‖A* c‖_{p'}`, `A*_{γλ} = conj F_γ(λ)` (`exists_lpNorm_le_adjoint`, with `exists_lpNorm_le_enorm_sum`). M02 for `A*`, then Schur: `‖c‖₂ ≤ C‖A*c‖₂`.
+  With the frame bounds, `⟪𝒢c,c⟫ = ‖∑ c_λ K_λ‖² ≥ C⁻¹ ∑_γ |⟪F_γ, ∑c_λK_λ⟫|² = C⁻¹‖A*c‖²` where `𝒢_{λμ} = K(λ,μ)`, `K_λ = K(·,λ)`, `⟪K_λ,K_μ⟫ = K(λ,μ)`. (The bound `∑|⟪f,F_γ⟫|² ≤ C‖f‖²` is Schur. This is `exists_riesz_kernel`.) M03 `exists_localized_inverse`, `H = L²`.
 * Lagrange: `l_a = ∑_x K(·,x) B_xa`. In `V¹`: `mem_rangeSpace_iff`. `isInterpolatingFor_of_lagrange`: `f = ∑ a_λ l_λ`, Schur, reproduces by Fubini.
-* `exists_subseq_…`: `c^j_γ = ∫f_j conj G_γ` are bounded by `C‖Θ‖₁`; diagonal subsequence (`Γ` countable) converging for each `γ`; `f_j(x) = ∑c^j_γF_γ(x)`; on `ball 0 R` the tails are uniformly small.
-* `tendsto_apply_of_weak`: `g = ∑ b_γ F_γ`, `b ∈ ℓ¹`: the functionals `b ↦ ∑ conj b_γ ⟪…⟫` on `ℓ¹` are pointwise bounded, so by Banach-Steinhaus `sup_{j,γ}|∫f_j conj F_γ| < ∞`; `f_j(x) = ∑_γ (∫f_j conj F_γ) G_γ(x)`; each coefficient
+* `exists_subseq_…`: `c^j_γ = ∫f_j conj G_γ` are bounded by `C‖Θ‖₁`; a subsequence converging for each `γ` (compactness of a countable product of discs); `f_j(x) = ∑c^j_γF_γ(x)`; on `ball 0 R` the tails are uniformly small.
+* `tendsto_apply_of_weak`: `g = ∑ b_γ F_γ`, `b ∈ ℓ¹`: the functionals `b ↦ ∑ conj b_γ ⟪…⟫` on `ℓ¹` are pointwise bounded, so by Banach-Steinhaus `sup_{j,γ}|∫f_j conj F_γ| < ∞` (`integral_mul_conj_synthesis`, `exists_coeff_bound_of_weak`); `f_j(x) = ∑_γ (∫f_j conj F_γ) G_γ(x)`; each coefficient
   converges (`g = F_γ ∈ V¹`), tails uniform on compact sets, so `f_j → f₀` locally uniformly.

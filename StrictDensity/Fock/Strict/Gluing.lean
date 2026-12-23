@@ -28,6 +28,61 @@ variable {n : ℕ}
 
 variable {φ : Cn n → ℝ} {Λ : Set (Cn n)}
 
+/-- The system `β + K β = b` has a bounded solution if the rows of `K` have sums at most `1/2`
+and `b` is bounded. -/
+private theorem exists_lp_infty_add_tsum_eq {P : Type*} {K : P → P → ℂ}
+    (hrow : ∀ p' : P, ∑' p : P, ‖K p' p‖ₑ ≤ 2⁻¹) {b : P → ℂ} {S : ℝ} (hbb : ∀ p, ‖b p‖ ≤ S) :
+    ∃ β : lp (fun _ : P ↦ ℂ) ∞, (∀ p', Summable fun p ↦ K p' p * β p) ∧
+      ∀ p', β p' + ∑' p, K p' p * β p = b p' := by
+  have hterm : ∀ (β : lp (fun _ : P ↦ ℂ) ∞) (p' : P),
+      Summable (fun p ↦ K p' p * β p) ∧ ‖∑' p, K p' p * β p‖ ≤ 2⁻¹ * ‖β‖ := by
+    intro β p'
+    have h1 : ∑' p, ‖K p' p * β p‖ₑ ≤ 2⁻¹ * ‖β‖ₑ := by
+      refine (tsum_le_tsum fun p ↦ ?_).trans
+        (ENNReal.tsum_mul_right.le.trans (mul_le_mul' (hrow p') le_rfl))
+      rw [eNorm_mul]
+      refine mul_le_mul' le_rfl ?_
+      rw [← ofReal_norm, ← ofReal_norm]
+      exact ENNReal.ofReal_le_ofReal (lp.norm_apply_le_norm ENNReal.top_ne_zero β p)
+    have h2 : (2⁻¹ : ℝ≥0∞) * ‖β‖ₑ = ENNReal.ofReal (2⁻¹ * ‖β‖) := by
+      rw [ENNReal.ofReal_mul (by norm_num), ofReal_norm, ENNReal.ofReal_inv_of_pos two_pos,
+        ENNReal.ofReal_ofNat]
+    rw [h2] at h1
+    have h3 : Summable fun p ↦ ‖K p' p * β p‖ := by
+      have := ENNReal.summable_toReal (ne_top_of_le_ne_top ENNReal.ofReal_ne_top h1)
+      simpa only [toReal_eNorm] using this
+    refine ⟨h3.of_norm, ?_⟩
+    have h4 := (eNorm_tsum_le_tsum_eNorm (f := fun p ↦ K p' p * β p)).trans h1
+    rwa [← ofReal_norm, ENNReal.ofReal_le_ofReal_iff (by positivity)] at h4
+  have hmem : ∀ β : lp (fun _ : P ↦ ℂ) ∞,
+      Memℓp (fun p' ↦ b p' - ∑' p, K p' p * β p) ∞ := by
+    intro β
+    refine memℓp_infty ⟨S + 2⁻¹ * ‖β‖, ?_⟩
+    rintro _ ⟨p', rfl⟩
+    exact (norm_sub_le _ _).trans (add_le_add (hbb p') (hterm β p').2)
+  let Φ : lp (fun _ : P ↦ ℂ) ∞ → lp (fun _ : P ↦ ℂ) ∞ := fun β ↦ ⟨_, hmem β⟩
+  have hΦ : ContractingWith 2⁻¹ Φ := by
+    refine ⟨by norm_num, LipschitzWith.of_dist_le_mul fun β γ ↦ ?_⟩
+    rw [dist_eq_norm, dist_eq_norm, NNReal.coe_inv, NNReal.coe_ofNat]
+    refine lp.norm_le_of_forall_le (by positivity) fun p' ↦ ?_
+    have h1 : (Φ β - Φ γ : lp (fun _ : P ↦ ℂ) ∞) p' = -∑' p, K p' p * (β - γ : lp _ ∞) p := by
+      have h2 : ∑' p, K p' p * (β - γ : lp (fun _ : P ↦ ℂ) ∞) p =
+          (∑' p, K p' p * β p) - ∑' p, K p' p * γ p := by
+        rw [← (hterm β p').1.tsum_sub (hterm γ p').1]
+        exact tsum_congr fun p ↦ by rw [lp.coeFn_sub, Pi.sub_apply, mul_sub]
+      rw [h2, lp.coeFn_sub, Pi.sub_apply]
+      change (b p' - ∑' p, K p' p * β p) - (b p' - ∑' p, K p' p * γ p) = _
+      ring
+    rw [h1, norm_neg]
+    exact (hterm (β - γ) p').2
+  set β : lp (fun _ : P ↦ ℂ) ∞ := ContractingWith.fixedPoint Φ hΦ
+  refine ⟨β, fun p' ↦ (hterm β p').1, fun p' ↦ ?_⟩
+  have h1 : Φ β = β := hΦ.fixedPoint_isFixedPt
+  have h2 : b p' - ∑' p, K p' p * β p = β p' :=
+    congrFun (congrArg (fun x : lp (fun _ : P ↦ ℂ) ∞ ↦ (x : P → ℂ)) h1) p'
+  rw [← h2]
+  ring
+
 /-- An interpolating set remains interpolating after adding the centres of a family of peak
 functions that vanish on it and whose off-diagonal values have small row sums. -/
 theorem isInterpolatingSeq_union_of_peaks {P : Type*} {y : P → Cn n} {N : ℕ} (hysep : IsRelSep N y)
@@ -60,7 +115,7 @@ theorem isInterpolatingSeq_union_of_peaks {P : Type*} {y : P → Cn n} {N : ℕ}
     simp only [seqNorm, ite_true]
     exact biSup_mono fun x hx ↦ Or.inl hx
   obtain ⟨g, hg, hga⟩ := h a haΛ
-  obtain ⟨Sg, _, hSg⟩ := exists_bound_of_memFock_top hg
+  obtain ⟨Sg, _, hSg⟩ := exists_le_of_memFock_top hg
   obtain ⟨Sa, _, hSa⟩ : ∃ S : ℝ, 0 ≤ S ∧ ∀ p : P, ‖a (y p)‖ * Real.exp (-φ (y p)) ≤ S := by
     refine ⟨(seqNorm φ ∞ (Λ ∪ range y) a).toReal, ENNReal.toReal_nonneg, fun p ↦ ?_⟩
     refine (ENNReal.ofReal_le_iff_le_toReal ha.ne).1 ?_
@@ -77,56 +132,7 @@ theorem isInterpolatingSeq_union_of_peaks {P : Type*} {y : P → Cn n} {N : ℕ}
     refine (norm_sub_le _ _).trans ?_
     rw [norm_mul, norm_mul, hne]
     exact add_le_add (hSa p) (hSg _)
-  -- the system `β + K β = b`
-  have hterm : ∀ (β : lp (fun _ : P ↦ ℂ) ∞) (p' : P),
-      Summable (fun p ↦ K p' p * β p) ∧ ‖∑' p, K p' p * β p‖ ≤ 2⁻¹ * ‖β‖ := by
-    intro β p'
-    have h1 : ∑' p, ‖K p' p * β p‖ₑ ≤ 2⁻¹ * ‖β‖ₑ := by
-      refine (tsum_le_tsum fun p ↦ ?_).trans
-        (ENNReal.tsum_mul_right.le.trans (mul_le_mul' (hrow p') le_rfl))
-      rw [eNorm_mul]
-      refine mul_le_mul' le_rfl ?_
-      rw [← ofReal_norm, ← ofReal_norm]
-      exact ENNReal.ofReal_le_ofReal (lp.norm_apply_le_norm ENNReal.top_ne_zero β p)
-    have h2 : (2⁻¹ : ℝ≥0∞) * ‖β‖ₑ = ENNReal.ofReal (2⁻¹ * ‖β‖) := by
-      rw [ENNReal.ofReal_mul (by norm_num), ofReal_norm, ENNReal.ofReal_inv_of_pos two_pos,
-        ENNReal.ofReal_ofNat]
-    rw [h2] at h1
-    have h3 : Summable fun p ↦ ‖K p' p * β p‖ := by
-      have := ENNReal.summable_toReal (ne_top_of_le_ne_top ENNReal.ofReal_ne_top h1)
-      simpa only [toReal_eNorm] using this
-    refine ⟨h3.of_norm, ?_⟩
-    have h4 := (eNorm_tsum_le_tsum_eNorm (f := fun p ↦ K p' p * β p)).trans h1
-    rwa [← ofReal_norm, ENNReal.ofReal_le_ofReal_iff (by positivity)] at h4
-  have hmem : ∀ β : lp (fun _ : P ↦ ℂ) ∞,
-      Memℓp (fun p' ↦ b p' - ∑' p, K p' p * β p) ∞ := by
-    intro β
-    refine memℓp_infty ⟨Sa + Sg + 2⁻¹ * ‖β‖, ?_⟩
-    rintro _ ⟨p', rfl⟩
-    exact (norm_sub_le _ _).trans (add_le_add (hbb p') (hterm β p').2)
-  let Φ : lp (fun _ : P ↦ ℂ) ∞ → lp (fun _ : P ↦ ℂ) ∞ := fun β ↦ ⟨_, hmem β⟩
-  have hΦ : ContractingWith 2⁻¹ Φ := by
-    refine ⟨by norm_num, LipschitzWith.of_dist_le_mul fun β γ ↦ ?_⟩
-    rw [dist_eq_norm, dist_eq_norm, NNReal.coe_inv, NNReal.coe_ofNat]
-    refine lp.norm_le_of_forall_le (by positivity) fun p' ↦ ?_
-    have h1 : (Φ β - Φ γ : lp (fun _ : P ↦ ℂ) ∞) p' = -∑' p, K p' p * (β - γ : lp _ ∞) p := by
-      have h2 : ∑' p, K p' p * (β - γ : lp (fun _ : P ↦ ℂ) ∞) p =
-          (∑' p, K p' p * β p) - ∑' p, K p' p * γ p := by
-        rw [← (hterm β p').1.tsum_sub (hterm γ p').1]
-        exact tsum_congr fun p ↦ by rw [lp.coeFn_sub, Pi.sub_apply, mul_sub]
-      rw [h2, lp.coeFn_sub, Pi.sub_apply]
-      change (b p' - ∑' p, K p' p * β p) - (b p' - ∑' p, K p' p * γ p) = _
-      ring
-    rw [h1, norm_neg]
-    exact (hterm (β - γ) p').2
-  set β : lp (fun _ : P ↦ ℂ) ∞ := ContractingWith.fixedPoint Φ hΦ
-  have hfix : ∀ p', β p' + ∑' p, K p' p * β p = b p' := by
-    intro p'
-    have h1 : Φ β = β := hΦ.fixedPoint_isFixedPt
-    have h2 : b p' - ∑' p, K p' p * β p = β p' :=
-      congrFun (congrArg (fun x : lp (fun _ : P ↦ ℂ) ∞ ↦ (x : P → ℂ)) h1) p'
-    rw [← h2]
-    ring
+  obtain ⟨β, hsumK, hfix⟩ := exists_lp_infty_add_tsum_eq hrow hbb
   -- the solution
   have hβn : ∀ p, ‖β p‖ ≤ (‖β‖₊ : ℝ) := fun p ↦ lp.norm_apply_le_norm ENNReal.top_ne_zero β p
   obtain ⟨_, hsd, hsb⟩ := exists_tsum_envelope (y := y) (N := N) hysep hφ hβn
@@ -134,7 +140,7 @@ theorem isInterpolatingSeq_union_of_peaks {P : Type*} {y : P → Cn n} {N : ℕ}
   set F : Cn n → ℂ := fun z ↦ g z + ∑' p : P, β p * f p z with hF
   have hFd : Differentiable ℂ F := hg.1.add hsd
   have hFm : MemFock φ ∞ F := by
-    refine memFock_top_of_bound hFd (Sg + ‖β‖ * B.toReal) fun z ↦ ?_
+    refine (memFock_top_of_le hFd (S := Sg + ‖β‖ * B.toReal) fun z ↦ ?_).1
     have h1 : ‖∑' p : P, β p * f p z‖ * Real.exp (-φ z) ≤ ‖β‖ * B.toReal := by
       have h2 : ∑' p : P, ‖β p‖ₑ * U (z - y p) ≤ ‖β‖ₑ * B := by
         refine (tsum_le_tsum fun p ↦ mul_le_mul' ?_ le_rfl).trans
@@ -169,7 +175,7 @@ theorem isInterpolatingSeq_union_of_peaks {P : Type*} {y : P → Cn n} {N : ℕ}
           rw [mul_assoc, he, hfq, mul_one]
         · simp only [hK, ite_eq_right hpp, zero_add]
           ring
-      rw [tsum_congr h2, Summable.tsum_add _ (hterm β p').1, tsum_ite_eq]
+      rw [tsum_congr h2, Summable.tsum_add _ (hsumK p'), tsum_ite_eq]
       exact (hasSum_ite_eq p' (β p')).summable
     have h3 : (∑' x : P, β x * f x (y p')) = a (y p') - g (y p') :=
       mul_right_cancel₀ he0 h1

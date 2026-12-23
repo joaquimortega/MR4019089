@@ -38,6 +38,40 @@ theorem enorm_tsum_mul_le_lpE [Countable ι] {p q : ℝ≥0∞} [ENNReal.HolderC
   rw [eLpNorm_one_eq_lintegral_eNorm (hb.smul hd), lintegral_count]
   rfl
 
+/-- Every sequence has a sequence of phases: `conj c_i u_i = |c_i|`. -/
+private theorem exists_phase (c : ι → ℂ) :
+    ∃ u : ι → ℂ, (∀ i, ‖u i‖ₑ ≤ 1) ∧ ∀ i, conj (c i) * u i = (‖c i‖ : ℂ) := by
+  choose u hu h using fun i ↦ Complex.exists_norm_eq_mul_self (conj (c i))
+  refine ⟨u, fun i ↦ by rw [← ofReal_norm, hu, ENNReal.ofReal_one], fun i ↦ ?_⟩
+  rw [mul_comm, ← h, Complex.norm_conj]
+
+/-- The case `p = 1`, `q = ∞` of `exists_lpNorm_le_enorm_sum`: a point mass at a maximum. -/
+private theorem exists_lpNorm_top_le_enorm_sum (c : ι → ℂ) (s : Finset ι) (hc : ∀ i ∉ s, c i = 0) :
+    ∃ a : ι → ℂ, (∀ i ∉ s, a i = 0) ∧ (lpE 1 fun i ↦ ‖a i‖ₑ) ≤ 1 ∧
+      lpNorm ∞ c ≤ ‖∑ i ∈ s, conj (c i) * a i‖ₑ := by
+  classical
+  obtain ⟨u, hu, hcu⟩ := exists_phase c
+  rcases s.eq_empty_or_nonempty with hs | hs
+  · refine ⟨0, fun _ _ ↦ rfl, ?_, ?_⟩
+    · simp [lpE]
+    · have h0 : c = 0 := funext fun i ↦ hc i (by simp [hs])
+      simp [h0, lpNorm]
+  obtain ⟨i₀, hi₀, hmax⟩ := s.exists_max_image (fun i ↦ ‖c i‖) hs
+  refine ⟨Pi.single i₀ (u i₀), fun i hi ↦ Pi.single_eq_of_ne (fun h ↦ hi (by rwa [h])) _, ?_, ?_⟩
+  · rw [lpE, ite_eq_right ENNReal.one_ne_top]
+    simp only [ENNReal.toReal_one, ENNReal.rpow_one, one_div_one]
+    rw [tsum_eq_single i₀ fun i hi ↦ by rw [Pi.single_eq_of_ne hi, eNorm_zero],
+      Pi.single_eq_same]
+    exact hu i₀
+  · rw [Finset.sum_eq_single_of_mem i₀ hi₀ fun i _ hi ↦ by rw [Pi.single_eq_of_ne hi, mul_zero],
+      Pi.single_eq_same, hcu, lpNorm, ite_eq_left rfl]
+    refine iSup_le fun i ↦ ?_
+    rw [← ofReal_norm, ← ofReal_norm, Complex.norm_real, norm_norm]
+    refine ENNReal.ofReal_le_ofReal ?_
+    by_cases hi : i ∈ s
+    · exact hmax i hi
+    · simp [hc i hi]
+
 /-- Hölder's inequality is sharp: a finitely supported sequence is normed by a sequence of the
 unit ball of the dual exponent with the same support. -/
 theorem exists_lpNorm_le_enorm_sum {p q : ℝ≥0∞} [hpq : ENNReal.HolderConjugate p q]
@@ -45,17 +79,7 @@ theorem exists_lpNorm_le_enorm_sum {p q : ℝ≥0∞} [hpq : ENNReal.HolderConju
     ∃ a : ι → ℂ, (∀ i ∉ s, a i = 0) ∧ (lpE p fun i ↦ ‖a i‖ₑ) ≤ 1 ∧
       lpNorm q c ≤ ‖∑ i ∈ s, conj (c i) * a i‖ₑ := by
   classical
-  set u : ι → ℂ := fun i ↦ c i / (‖c i‖ : ℂ)
-  have hu : ∀ i, ‖u i‖ₑ ≤ 1 := fun i ↦ by
-    rw [← ofReal_norm, ← ENNReal.ofReal_one]
-    refine ENNReal.ofReal_le_ofReal ?_
-    simp only [u, norm_div, Complex.norm_real, norm_norm]
-    exact div_self_le_one _
-  have hcu : ∀ i, conj (c i) * u i = (‖c i‖ : ℂ) := fun i ↦ by
-    simp only [u, ← mul_div_assoc, Complex.conj_mul']
-    rcases eq_or_ne (c i) 0 with h | h
-    · simp [h]
-    · rw [sq, mul_div_assoc, div_self (by simpa using h), mul_one]
+  obtain ⟨u, hu, hcu⟩ := exists_phase c
   have hsum : ∀ g : ι → ℝ≥0, (∀ i ∈ s, conj (c i) * ((g i : ℂ) * u i) = (‖c i‖₊ * g i : ℝ≥0)) →
       ‖∑ i ∈ s, conj (c i) * ((g i : ℂ) * u i)‖ₑ = ((∑ i ∈ s, ‖c i‖₊ * g i : ℝ≥0) : ℝ≥0∞) := by
     intro g hg
@@ -75,26 +99,8 @@ theorem exists_lpNorm_le_enorm_sum {p q : ℝ≥0∞} [hpq : ENNReal.HolderConju
   · have hp : p = 1 := by
       rw [hq, ENNReal.inv_top, add_zero] at hpq'
       exact ENNReal.inv_eq_one.1 hpq'
-    rcases s.eq_empty_or_nonempty with hs | hs
-    · refine ⟨0, fun _ _ ↦ rfl, ?_, ?_⟩
-      · simp [lpE, hp]
-      · have h0 : c = 0 := funext fun i ↦ hc i (by simp [hs])
-        simp [h0, lpNorm, hq]
-    obtain ⟨i₀, hi₀, hmax⟩ := s.exists_max_image (fun i ↦ ‖c i‖) hs
-    refine ⟨Pi.single i₀ (u i₀), fun i hi ↦ Pi.single_eq_of_ne (fun h ↦ hi (by rwa [h])) _, ?_, ?_⟩
-    · rw [lpE, hp, ite_eq_right ENNReal.one_ne_top]
-      simp only [ENNReal.toReal_one, ENNReal.rpow_one, one_div_one]
-      rw [tsum_eq_single i₀ fun i hi ↦ by rw [Pi.single_eq_of_ne hi, eNorm_zero],
-        Pi.single_eq_same]
-      exact hu i₀
-    · rw [Finset.sum_eq_single_of_mem i₀ hi₀ fun i _ hi ↦ by rw [Pi.single_eq_of_ne hi, mul_zero],
-        Pi.single_eq_same, hcu, lpNorm, ite_eq_left hq]
-      refine iSup_le fun i ↦ ?_
-      rw [← ofReal_norm, ← ofReal_norm, Complex.norm_real, norm_norm]
-      refine ENNReal.ofReal_le_ofReal ?_
-      by_cases hi : i ∈ s
-      · exact hmax i hi
-      · simp [hc i hi]
+    rw [hp, hq]
+    exact exists_lpNorm_top_le_enorm_sum c s hc
   by_cases hq1 : q = 1
   · have hp : p = ∞ := by
       rw [hq1, inv_one] at hpq'

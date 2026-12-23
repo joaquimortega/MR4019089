@@ -53,6 +53,7 @@ theorem lpE_lt_top_of_le {p q : ℝ≥0∞} (hp : 1 ≤ p) (hpq : p ≤ q) {g : 
   rw [ENNReal.tsum_mul_left]
   exact ENNReal.mul_lt_top (ENNReal.rpow_lt_top_of_nonneg (sub_nonneg.2 hrs) h.ne) hsum
 
+/-- Restricting to a subfamily does not increase the `ℓ^p` norm. -/
 theorem lpE_comp_le {p : ℝ≥0∞} {f : I → J} (hf : Function.Injective f) (g : J → ℝ≥0∞) :
     lpE p (fun i ↦ g (f i)) ≤ lpE p g := by
   unfold lpE
@@ -61,6 +62,7 @@ theorem lpE_comp_le {p : ℝ≥0∞} {f : I → J} (hf : Function.Injective f) (
   · exact ENNReal.rpow_le_rpow
       (tsum_comp_le_tsum_of_injective hf fun j ↦ g j ^ p.toReal) (by positivity)
 
+/-- A finitely supported family with finite values has finite `ℓ^p` norm. -/
 theorem lpE_lt_top_of_finite_support {p : ℝ≥0∞} (hp : 1 ≤ p) {g : J → ℝ≥0∞}
     (hs : (Function.support g).Finite) (hg : ∀ i, g i ≠ ∞) : lpE p g < ∞ := by
   have h1 : lpE 1 g < ∞ := by
@@ -72,17 +74,12 @@ theorem lpE_lt_top_of_finite_support {p : ℝ≥0∞} (hp : 1 ≤ p) {g : J → 
 
 end LpE
 
-/-- A family with finite sum of the norms is summable. -/
-theorem summable_of_tsum_enorm_ne_top {ι F : Type*} [NormedAddCommGroup F] [CompleteSpace F]
-    {f : ι → F} (h : ∑' i, ‖f i‖ₑ ≠ ∞) : Summable f :=
-  Summable.of_nnNorm (ENNReal.tsum_coe_ne_top_iff_summable.1 h)
-
 /-- Associativity of the product of a row, a matrix and a column, under absolute convergence. -/
 theorem tsum_mul_tsum_assoc {I J : Type*} (a : I → ℂ) (B : I → J → ℂ) (d : J → ℂ)
     (h : ∑' i, ‖a i‖ₑ * ∑' j, ‖B i j‖ₑ * ‖d j‖ₑ ≠ ∞) :
     ∑' i, a i * ∑' j, B i j * d j = ∑' j, (∑' i, a i * B i j) * d j := by
   have hs : Summable (Function.uncurry fun i j ↦ a i * (B i j * d j)) := by
-    refine summable_of_tsum_enorm_ne_top (ne_top_of_le_ne_top h (le_of_eq ?_))
+    refine Summable.of_eNorm (ne_top_of_le_ne_top h (le_of_eq ?_))
     rw [tsum_prod']
     refine tsum_congr fun i ↦ ?_
     simp only [Function.uncurry_apply_pair, eNorm_mul]
@@ -100,6 +97,7 @@ variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimension
 
 omit [NormedSpace ℝ E] [FiniteDimensional ℝ E] [MeasureSpace E] [BorelSpace E]
     [(volume : Measure E).IsAddHaarMeasure] in
+/-- A set with at most `N` points in every unit ball is a relatively separated family. -/
 theorem isRelSep_coe {Λ : Set E} {N : ℕ} (h : ∀ x, (Λ ∩ ball x 1).encard ≤ N) :
     IsRelSep N ((↑) : Λ → E) := fun z ↦ by
   rw [← Subtype.val_injective.encard_image, Subtype.image_preimage_coe]
@@ -110,6 +108,7 @@ theorem amalgamNorm_neg_lt_top {Θ : E → ℝ≥0∞} (hΘ : amalgamNorm Θ < �
     amalgamNorm (fun x ↦ Θ (-x)) < ∞ := by
   rwa [amalgamNorm_comp_neg]
 
+/-- The local supremum of an envelope is an envelope. -/
 theorem amalgamNorm_sup1_lt_top {Θ : E → ℝ≥0∞} (hΘ : amalgamNorm Θ < ∞) :
     amalgamNorm (sup1 Θ) < ∞ := by
   obtain ⟨C, hC⟩ := exists_amalgamNorm_sup1_le E
@@ -208,14 +207,17 @@ variable {J : Type*} {N : ℕ} {y : J → E} {Φ : E → ℝ≥0∞} {φ : J →
 
 omit [NormedSpace ℝ E] [FiniteDimensional ℝ E] [BorelSpace E]
     [(volume : Measure E).IsAddHaarMeasure] in
+/-- The functions of a localized family are bounded by the local supremum of the envelope. -/
 theorem le_sup1' (h : IsLocFamily N y Φ φ) (j : J) (x : E) : ‖φ j x‖ₑ ≤ sup1 Φ (x - y j) :=
   (h.le j x).trans (le_sup1 _ _)
 
 omit [NormedSpace ℝ E] [FiniteDimensional ℝ E] [BorelSpace E]
     [(volume : Measure E).IsAddHaarMeasure] in
+/-- The conjugates of a localized family are localized. -/
 theorem conj_family (h : IsLocFamily N y Φ φ) : IsLocFamily N y Φ fun j x ↦ conj (φ j x) :=
   ⟨h.relSep, h.norm_lt_top, fun j x ↦ by rw [RCLike.eNorm_conj]; exact h.le j x⟩
 
+/-- A series with bounded coefficients converges absolutely. -/
 theorem tsum_enorm_ne_top (h : IsLocFamily N y Φ φ) (hc : ∀ j, ‖c j‖ₑ ≤ M) (x : E) :
     ∑' j, ‖c j * φ j x‖ₑ ≠ ∞ := by
   obtain ⟨C, hC⟩ := exists_sup1_bounds h.norm_lt_top N
@@ -229,12 +231,14 @@ theorem tsum_enorm_ne_top (h : IsLocFamily N y Φ φ) (hc : ∀ j, ‖c j‖ₑ 
         rw [ENNReal.tsum_mul_left]
         exact mul_le_mul' le_rfl ((hC y h.relSep).1 x)
 
+/-- A series with bounded coefficients is summable. -/
 theorem summable (h : IsLocFamily N y Φ φ) (hc : ∀ j, ‖c j‖ₑ ≤ M) (x : E) :
     Summable fun j ↦ c j * φ j x :=
-  summable_of_tsum_enorm_ne_top (h.tsum_enorm_ne_top hc x)
+  Summable.of_eNorm (h.tsum_enorm_ne_top hc x)
 
 omit [NormedSpace ℝ E] [FiniteDimensional ℝ E] [BorelSpace E]
     [(volume : Measure E).IsAddHaarMeasure] in
+/-- The pointwise bound of a series of localized functions by the envelope. -/
 theorem enorm_tsum_le (h : IsLocFamily N y Φ φ) (c : J → ℂ) (x : E) :
     ‖∑' j, c j * φ j x‖ₑ ≤ ∑' j, sup1 Φ (x - y j) * ‖c j‖ₑ := by
   refine eNorm_tsum_le_tsum_eNorm.trans (tsum_le_tsum fun j ↦ ?_)
@@ -254,6 +258,7 @@ theorem exists_majorant (h : IsLocFamily N y Φ φ) (x₀ : E) :
   have h2 := ENNReal.toReal_mono (ne_top_of_tsum_ne_top hfin j) h1
   rwa [toReal_eNorm] at h2
 
+/-- A series of continuous localized functions with bounded coefficients is continuous. -/
 theorem continuous_tsum (h : IsLocFamily N y Φ φ) (hφ : ∀ j, Continuous (φ j))
     (hc : ∀ j, ‖c j‖ₑ ≤ M) : Continuous fun x ↦ ∑' j, c j * φ j x := by
   rw [continuous_iff_continuousAt]
@@ -345,6 +350,7 @@ theorem integrable (h : IsLocFamily N y Φ φ) (hφ : ∀ j, Continuous (φ j)) 
   rw [lintegral_sub_right_eq_self (sup1 Φ) (y j), ← amalgamNorm_eq]
   exact h.norm_lt_top
 
+/-- A continuous localized function belongs to every `L^p`, `p ≥ 1`. -/
 theorem memLp (h : IsLocFamily N y Φ φ) (hφ : ∀ j, Continuous (φ j)) {p : ℝ≥0∞} (hp : 1 ≤ p)
     (j : J) : MemLp (φ j) p volume := by
   classical

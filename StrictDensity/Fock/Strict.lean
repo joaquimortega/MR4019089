@@ -34,15 +34,15 @@ variable {m M : ℝ} {φ : Cn n → ℝ} {Λ : Set (Cn n)}
 /-! ## Stability under dilations of the weight -/
 
 /-- Sampling is stable under small dilations of the weight. -/
-theorem eventually_isSamplingSeq_const_mul (hφ : IsWeight m M φ) (hΛ : IsRelativelySeparated Λ)
-    (h : IsSamplingSeq φ ∞ Λ) : ∀ᶠ t : ℝ in 𝓝 1, IsSamplingSeq (fun z ↦ t * φ z) ∞ Λ := by
+theorem eventually_isSamplingSeq_const_mul (hφ : IsWeight m M φ) (h : IsSamplingSeq φ ∞ Λ) :
+    ∀ᶠ t : ℝ in 𝓝 1, IsSamplingSeq (fun z ↦ t * φ z) ∞ Λ := by
   by_contra hcon
   obtain ⟨t, ht, hP⟩ := exists_seq_forall_of_frequently ((not_eventually.1 hcon).and_eventually
     (Icc_mem_nhds (by norm_num : (1 / 2 : ℝ) < 1) (by norm_num : (1 : ℝ) < 2)))
   obtain ⟨k, ζ, H, ψ, Γ, hk, hH, hψ, hlim, hconv, hnu⟩ :=
     exists_limit_not_uniqueness (φ := fun j z ↦ t j * φ z) (Λ := fun _ ↦ Λ)
       (fun j ↦ isWeight_const_mul_of_mem hφ (hP j).2) (fun j ↦ (hP j).1)
-  refine hnu ((isSamplingSeq_iff_forall_isWeakLimit hφ le_top fun _ ↦ hΛ).1 h ψ Γ
+  refine hnu ((isSamplingSeq_iff_forall_isWeakLimit hφ le_top fun h ↦ absurd rfl h).1 h ψ Γ
     ⟨ζ, fun j z ↦ (((t (k j))⁻¹ : ℝ) : ℂ) * H j z, fun j ↦ (hH j).const_mul _, ?_, hconv⟩)
   have hs : Tendsto (fun j ↦ (t (k j))⁻¹) atTop (𝓝 1) := by
     simpa using (ht.comp hk.tendsto_atTop).inv₀ one_ne_zero
@@ -93,6 +93,92 @@ theorem eventually_isInterpolatingSeq_const_mul (hφ : IsWeight m M φ)
     simpa only [one_mul] using h1
   exact hc'0 (eq_zero_of_isInterpolatingSeq hψ (hweak.isInterpolatingSeq hφ le_top h) hc' h0)
 
+/-- There is an entire function of linear growth that vanishes on a given set with at most one
+point and whose zeros have dense complement. -/
+private theorem exists_vanishing_dense_ne_zero [NeZero n] {S : Set (Cn n)} (hS : S.Subsingleton) :
+    ∃ (q : Cn n → ℂ) (g : Cn n), Differentiable ℂ q ∧ (∀ z ∈ S, q z = 0) ∧
+      (∀ z, ‖q z‖ ≤ ‖z - g‖ + 1) ∧ Dense {z | q z ≠ 0} := by
+  let e₀ : Cn n := EuclideanSpace.single (0 : Fin n) 1
+  have he₀ : ‖e₀‖ = 1 := by simp [e₀]
+  rcases S.eq_empty_or_nonempty with hemp | ⟨g, hg⟩
+  · refine ⟨fun _ ↦ 1, 0, differentiable_const _, by simp [hemp], fun z ↦ ?_, ?_⟩
+    · simp
+    · simp
+  · refine ⟨fun z ↦ z 0 - g 0, g, ?_, fun z hz ↦ ?_, fun z ↦ ?_, ?_⟩
+    · exact (EuclideanSpace.proj (𝕜 := ℂ) (0 : Fin n)).differentiable.sub_const _
+    · simp [hS hz hg]
+    · exact (PiLp.norm_apply_le (z - g) 0).trans (le_add_of_nonneg_right zero_le_one)
+    · rw [Metric.dense_iff]
+      intro w r hr
+      by_cases hw : w 0 - g 0 = 0
+      · refine ⟨w + ((r / 2 : ℝ) : ℂ) • e₀, ?_, ?_⟩
+        · rw [mem_ball, dist_self_add_left, norm_smul, he₀, mul_one, Complex.norm_real,
+            Real.norm_of_nonneg (by positivity)]
+          linarith
+        · have : (w + ((r / 2 : ℝ) : ℂ) • e₀) 0 - g 0 = ((r / 2 : ℝ) : ℂ) := by
+            simp [e₀]
+            linear_combination hw
+          change (w + ((r / 2 : ℝ) : ℂ) • e₀) 0 - g 0 ≠ 0
+          rw [this]
+          exact Complex.ofReal_ne_zero.2 (by positivity)
+      · exact ⟨w, mem_ball_self hr, hw⟩
+
+/-- If `Γ` is a uniqueness set for `(1 + ε) ψ`, then every product `q f` of a function `q` of
+linear growth and `f ∈ A^∞_ψ` that vanishes on `Γ` is zero: multiply by a kernel of `ε ψ`. -/
+private theorem mul_eq_zero_of_isUniquenessSet {ψ : Cn n → ℝ} (hψ : IsWeight m M ψ) {ε : ℝ}
+    (hε : 0 < ε) {Γ : Set (Cn n)} (huniq : IsUniquenessSet (fun z ↦ (1 + ε) * ψ z) Γ)
+    {q f : Cn n → ℂ} {g : Cn n} (hq : Differentiable ℂ q) (hqg : ∀ z, ‖q z‖ ≤ ‖z - g‖ + 1)
+    (hf : MemFock ψ ∞ f) (h0 : ∀ z ∈ Γ, q z * f z = 0) (w : Cn n) : q w * f w = 0 := by
+  have w2 := IsWeight_const_mul hψ hε
+  obtain ⟨c, C, hc, hC, hker⟩ := exists_kernel_bounds n (mul_pos hε hψ.pos) (ε * M)
+  have hb := hker _ w2
+  obtain ⟨S, hS, hfS⟩ := exists_le_of_memFock_top hf
+  set F : Cn n → ℂ := fun z ↦ q z * f z * fockKernel (fun x ↦ ε * ψ x) z w with hF
+  have hFd : Differentiable ℂ F := (hq.mul hf.1).mul (differentiable_fockKernel w2 w)
+  have hFΓ : ∀ z ∈ Γ, F z = 0 := fun z hz ↦ by simp only [hF, h0 z hz, zero_mul]
+  have hFm : MemFock (fun z ↦ (1 + ε) * ψ z) ∞ F := by
+    refine (memFock_top_of_le hFd
+      (S := (1 / c + ‖w - g‖ + 1) * S * C * Real.exp (ε * ψ w)) fun z ↦ ?_).1
+    have hexp : Real.exp (-((1 + ε) * ψ z)) = Real.exp (-ψ z) *
+        Real.exp (-(ε * ψ z) - ε * ψ w) * Real.exp (ε * ψ w) := by
+      rw [← Real.exp_add, ← Real.exp_add]; ring_nf
+    have h1 : ‖q z‖ * Real.exp (-c * ‖z - w‖) ≤ 1 / c + ‖w - g‖ + 1 := by
+      have hle : Real.exp (-c * ‖z - w‖) ≤ 1 :=
+        Real.exp_le_one_iff.2 (by nlinarith [norm_nonneg (z - w)])
+      have h2 : ‖z - w‖ * Real.exp (-c * ‖z - w‖) ≤ 1 / c := by
+        rw [neg_mul, Real.exp_neg, ← div_eq_mul_inv, div_le_iff₀ (Real.exp_pos _),
+          one_div_mul_eq_div, le_div_iff₀ hc]
+        have := Real.add_one_le_exp (c * ‖z - w‖)
+        linarith
+      have h3 : ‖q z‖ ≤ ‖z - w‖ + (‖w - g‖ + 1) := by
+        have := norm_sub_le_norm_sub_add_norm_sub z w g
+        linarith [hqg z]
+      calc ‖q z‖ * Real.exp (-c * ‖z - w‖)
+          ≤ (‖z - w‖ + (‖w - g‖ + 1)) * Real.exp (-c * ‖z - w‖) := by gcongr
+        _ = ‖z - w‖ * Real.exp (-c * ‖z - w‖) +
+            (‖w - g‖ + 1) * Real.exp (-c * ‖z - w‖) := by ring
+        _ ≤ 1 / c + (‖w - g‖ + 1) * 1 := by gcongr
+        _ = 1 / c + ‖w - g‖ + 1 := by ring
+    calc ‖F z‖ * Real.exp (-((1 + ε) * ψ z))
+        = ‖q z‖ * (‖f z‖ * Real.exp (-ψ z)) *
+            (‖fockKernel (fun x ↦ ε * ψ x) z w‖ * Real.exp (-(ε * ψ z) - ε * ψ w)) *
+            Real.exp (ε * ψ w) := by
+          rw [hF, hexp]; simp only [norm_mul]; ring
+      _ ≤ ‖q z‖ * S * (C * Real.exp (-c * ‖z - w‖)) * Real.exp (ε * ψ w) := by
+          refine mul_le_mul_of_nonneg_right (mul_le_mul ?_ (hb.2 z w) (by positivity)
+            (by positivity)) (Real.exp_pos _).le
+          exact mul_le_mul_of_nonneg_left (hfS z) (norm_nonneg _)
+      _ = (‖q z‖ * Real.exp (-c * ‖z - w‖)) * S * C * Real.exp (ε * ψ w) := by ring
+      _ ≤ _ := by gcongr
+  have hF0 : F w = 0 := congrFun (huniq F hFm hFΓ) w
+  have hK : fockKernel (fun x ↦ ε * ψ x) w w ≠ 0 := by
+    intro h0
+    have := hb.1 w
+    rw [h0] at this
+    simp at this
+    linarith
+  exact (mul_eq_zero.1 hF0).resolve_right hK
+
 /-- A sampling set remains sampling after removing a sufficiently sparse set of points. -/
 theorem exists_isSamplingSeq_diff [NeZero n] (hφ : IsWeight m M φ)
     (hΛ : IsRelativelySeparated Λ) (h : IsSamplingSeq φ ∞ Λ) :
@@ -138,36 +224,11 @@ theorem exists_isSamplingSeq_diff [NeZero n] (hφ : IsWeight m M φ)
     ⟨fun j ↦ ζ (σ j), fun j ↦ H (σ j), fun j ↦ hH _,
       tendstoLocallyUniformly_subseq hlim hσ.tendsto_atTop, hΓ.subseq hl'⟩
   -- a function that vanishes on the exceptional point and is nonzero on a dense set
-  let e₀ : Cn n := EuclideanSpace.single (0 : Fin n) 1
-  have he₀ : ‖e₀‖ = 1 := by simp [e₀]
-  obtain ⟨q, g, hq, hq0, hqg, hqd⟩ : ∃ (q : Cn n → ℂ) (g : Cn n), Differentiable ℂ q ∧
-      (∀ z ∈ Γ'', q z = 0) ∧ (∀ z, ‖q z‖ ≤ ‖z - g‖ + 1) ∧ Dense {z | q z ≠ 0} := by
-    rcases Γ''.eq_empty_or_nonempty with hemp | ⟨g, hg⟩
-    · refine ⟨fun _ ↦ 1, 0, differentiable_const _, by simp [hemp], fun z ↦ ?_, ?_⟩
-      · simp
-      · simp
-    · refine ⟨fun z ↦ z 0 - g 0, g, ?_, fun z hz ↦ ?_, fun z ↦ ?_, ?_⟩
-      · exact (EuclideanSpace.proj (𝕜 := ℂ) (0 : Fin n)).differentiable.sub_const _
-      · simp [hsing hz hg]
-      · exact (PiLp.norm_apply_le (z - g) 0).trans (le_add_of_nonneg_right zero_le_one)
-      · rw [Metric.dense_iff]
-        intro w r hr
-        by_cases hw : w 0 - g 0 = 0
-        · refine ⟨w + ((r / 2 : ℝ) : ℂ) • e₀, ?_, ?_⟩
-          · rw [mem_ball, dist_self_add_left, norm_smul, he₀, mul_one, Complex.norm_real,
-              Real.norm_of_nonneg (by positivity)]
-            linarith
-          · have : (w + ((r / 2 : ℝ) : ℂ) • e₀) 0 - g 0 = ((r / 2 : ℝ) : ℂ) := by
-              simp [e₀]
-              linear_combination hw
-            change (w + ((r / 2 : ℝ) : ℂ) • e₀) 0 - g 0 ≠ 0
-            rw [this]
-            exact Complex.ofReal_ne_zero.2 (by positivity)
-        · exact ⟨w, mem_ball_self hr, hw⟩
+  obtain ⟨q, g, hq, hq0, hqg, hqd⟩ := exists_vanishing_dense_ne_zero hsing
   -- `Γ` is a uniqueness set for a slightly larger weight
   obtain ⟨ε, hε, hsε⟩ : ∃ ε : ℝ, 0 < ε ∧ IsSamplingSeq (fun z ↦ (1 + ε) * φ z) ∞ Λ := by
     obtain ⟨η, hη, h'⟩ := Metric.eventually_nhds_iff.1
-      (eventually_isSamplingSeq_const_mul hφ hΛ h)
+      (eventually_isSamplingSeq_const_mul hφ h)
     refine ⟨η / 2, half_pos hη, h' ?_⟩
     rw [Real.dist_eq, add_sub_cancel_left, abs_of_pos (half_pos hη)]
     exact half_lt_self hη
@@ -184,63 +245,14 @@ theorem exists_isSamplingSeq_diff [NeZero n] (hφ : IsWeight m M φ)
     rwa [e] at h1
   have huniq : IsUniquenessSet (fun z ↦ (1 + ε) * ψ z) Γ :=
     (isSamplingSeq_iff_forall_isWeakLimit w1 le_top fun _ ↦ hΛ).1 hsε _ _ hweak'
-  have w2 := IsWeight_const_mul hψ hε
-  obtain ⟨c, C, hc, hC, hker⟩ := exists_kernel_bounds n (mul_pos hε hφ.pos) (ε * M)
-  have hb := hker _ w2
-  obtain ⟨S, hS, hfS⟩ := exists_bound_of_memFock_top hf
-  have key : ∀ w, q w * f w = 0 := by
-    intro w
-    set F : Cn n → ℂ := fun z ↦ q z * f z * fockKernel (fun x ↦ ε * ψ x) z w with hF
-    have hFd : Differentiable ℂ F := (hq.mul hf.1).mul (differentiable_fockKernel w2 w)
-    have hFΓ : ∀ z ∈ Γ, F z = 0 := by
-      intro z hz
-      rcases hsub hz with h1 | h1
-      · have : f z = 0 := closure_minimal (fun x hx ↦ hf0 x hx)
-          (isClosed_singleton.preimage hf.1.continuous) h1
-        simp [hF, this]
-      · simp [hF, hq0 z h1]
-    have hFm : MemFock (fun z ↦ (1 + ε) * ψ z) ∞ F := by
-      refine memFock_top_of_bound hFd
-        ((1 / c + ‖w - g‖ + 1) * S * C * Real.exp (ε * ψ w)) fun z ↦ ?_
-      have hexp : Real.exp (-((1 + ε) * ψ z)) = Real.exp (-ψ z) *
-          Real.exp (-(ε * ψ z) - ε * ψ w) * Real.exp (ε * ψ w) := by
-        rw [← Real.exp_add, ← Real.exp_add]; ring_nf
-      have h1 : ‖q z‖ * Real.exp (-c * ‖z - w‖) ≤ 1 / c + ‖w - g‖ + 1 := by
-        have hle : Real.exp (-c * ‖z - w‖) ≤ 1 :=
-          Real.exp_le_one_iff.2 (by nlinarith [norm_nonneg (z - w)])
-        have h2 : ‖z - w‖ * Real.exp (-c * ‖z - w‖) ≤ 1 / c := by
-          rw [neg_mul, Real.exp_neg, ← div_eq_mul_inv, div_le_iff₀ (Real.exp_pos _),
-            one_div_mul_eq_div, le_div_iff₀ hc]
-          have := Real.add_one_le_exp (c * ‖z - w‖)
-          linarith
-        have h3 : ‖q z‖ ≤ ‖z - w‖ + (‖w - g‖ + 1) := by
-          have := norm_sub_le_norm_sub_add_norm_sub z w g
-          linarith [hqg z]
-        calc ‖q z‖ * Real.exp (-c * ‖z - w‖)
-            ≤ (‖z - w‖ + (‖w - g‖ + 1)) * Real.exp (-c * ‖z - w‖) := by gcongr
-          _ = ‖z - w‖ * Real.exp (-c * ‖z - w‖) +
-              (‖w - g‖ + 1) * Real.exp (-c * ‖z - w‖) := by ring
-          _ ≤ 1 / c + (‖w - g‖ + 1) * 1 := by gcongr
-          _ = 1 / c + ‖w - g‖ + 1 := by ring
-      calc ‖F z‖ * Real.exp (-((1 + ε) * ψ z))
-          = ‖q z‖ * (‖f z‖ * Real.exp (-ψ z)) *
-              (‖fockKernel (fun x ↦ ε * ψ x) z w‖ * Real.exp (-(ε * ψ z) - ε * ψ w)) *
-              Real.exp (ε * ψ w) := by
-            rw [hF, hexp]; simp only [norm_mul]; ring
-        _ ≤ ‖q z‖ * S * (C * Real.exp (-c * ‖z - w‖)) * Real.exp (ε * ψ w) := by
-            refine mul_le_mul_of_nonneg_right (mul_le_mul ?_ (hb.2 z w) (by positivity)
-              (by positivity)) (Real.exp_pos _).le
-            exact mul_le_mul_of_nonneg_left (hfS z) (norm_nonneg _)
-        _ = (‖q z‖ * Real.exp (-c * ‖z - w‖)) * S * C * Real.exp (ε * ψ w) := by ring
-        _ ≤ _ := by gcongr
-    have hF0 : F w = 0 := congrFun (huniq F hFm hFΓ) w
-    have hK : fockKernel (fun x ↦ ε * ψ x) w w ≠ 0 := by
-      intro h0
-      have := hb.1 w
-      rw [h0] at this
-      simp at this
-      linarith
-    exact (mul_eq_zero.1 hF0).resolve_right hK
+  have hqfΓ : ∀ z ∈ Γ, q z * f z = 0 := by
+    intro z hz
+    rcases hsub hz with h1 | h1
+    · have : f z = 0 := closure_minimal (fun x hx ↦ hf0 x hx)
+        (isClosed_singleton.preimage hf.1.continuous) h1
+      rw [this, mul_zero]
+    · rw [hq0 z h1, zero_mul]
+  have key := mul_eq_zero_of_isUniquenessSet hψ hε huniq hq hqg hf hqfΓ
   refine hfne (Continuous.ext_on hqd hf.1.continuous continuous_const fun w hw ↦ ?_)
   exact (mul_eq_zero.1 (key w)).resolve_left hw
 
@@ -289,23 +301,13 @@ theorem exists_isInterpolatingSeq_union [NeZero n] (hφ : IsWeight m M φ)
   -- the tail of the envelope is small
   obtain ⟨R, hR⟩ : ∃ R : ℝ,
       (Ci : ℝ≥0∞) * N * ∫⁻ x in {x : Cn n | R ≤ ‖x‖}, sup1 Θ x ≤ 2⁻¹ := by
-    have hfin : ∫⁻ x, sup1 Θ x ≠ ∞ := by rw [← amalgamNorm_eq]; exact hΘ.ne
-    have hmeas : ∀ R : ℝ, MeasurableSet {x : Cn n | R ≤ ‖x‖} :=
-      fun R ↦ (isClosed_le continuous_const continuous_norm).measurableSet
-    have htail : Tendsto (fun R : ℝ ↦ ∫⁻ x in {x : Cn n | R ≤ ‖x‖}, sup1 Θ x) atTop (𝓝 0) := by
-      simp only [← lintegral_indicator (hmeas _)]
-      rw [← lintegral_zero (α := Cn n) (μ := volume)]
-      refine tendsto_lintegral_filter_of_dominated_convergence (sup1 Θ)
-        (Eventually.of_forall fun R ↦ (measurable_sup1 Θ).indicator (hmeas R))
-        (Eventually.of_forall fun R ↦ Eventually.of_forall fun x ↦ indicator_le_self _ _ _)
-        hfin (Eventually.of_forall fun x ↦ tendsto_const_nhds.congr' ?_)
-      filter_upwards [eventually_gt_atTop ‖x‖] with R hR
-      rw [indicator_of_notMem]
-      exact not_le.2 hR
-    have h1 := ENNReal.Tendsto.const_mul (a := (Ci : ℝ≥0∞) * N) htail
+    have h1 := ENNReal.Tendsto.const_mul (a := (Ci : ℝ≥0∞) * N) (tendsto_setLIntegral_sup1_tail hΘ)
       (Or.inr (ENNReal.mul_lt_top ENNReal.coe_lt_top (ENNReal.natCast_lt_top N)).ne)
     rw [mul_zero] at h1
-    exact (h1.eventually_le_const (by norm_num : (0 : ℝ≥0∞) < 2⁻¹)).exists
+    obtain ⟨R, hR⟩ := (h1.eventually_le_const (by norm_num : (0 : ℝ≥0∞) < 2⁻¹)).exists
+    refine ⟨R + 1, le_trans (mul_le_mul' le_rfl (lintegral_mono_set fun x hx ↦ ?_)) hR⟩
+    rw [mem_compl_iff, mem_closedBall_zero_iff, not_le]
+    exact lt_of_lt_of_le (lt_add_one R) hx
   set T : ℝ := max R 0 + 2 * ρ + 3 
   have hT0 : 0 < T := by positivity
   obtain ⟨P, -, hPsep, hPnet⟩ := exists_separated_net (univ : Set (Cn n)) hT0

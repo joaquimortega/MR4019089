@@ -5,7 +5,7 @@ Authors: Joaquim Ortega-Cerdà
 -/
 module
 
-public import StrictDensity.Fock.Frame
+public import StrictDensity.Fock.Strict.Envelope
 
 /-!
 # Riesz bases of reproducing kernels
@@ -116,46 +116,60 @@ private lemma sq_le_of_mem_closure {H ι : Type*} [NormedAddCommGroup H] [InnerP
       _ ≤ ‖g‖ ^ 2 * T := h1
       _ = T * ‖g‖ ^ 2 := mul_comm _ _
 
-/-- The normalized kernel `e^{-φ(x)} K_{φ,x}`, seen in `L²`. -/
-def normKerLp (hφ : IsWeight m M φ) (x : Cn n) : Lp ℂ 2 (volume : Measure (Cn n)) :=
-  (Real.exp (-φ x) : ℂ) • kerLp hφ x
-
-/-- The inner products of the normalized kernels form the normalized kernel. -/
-theorem inner_normKerLp (hφ : IsWeight m M φ) (x y : Cn n) :
-    inner ℂ (normKerLp hφ x) (normKerLp hφ y) = normKernel φ x y := by
-  rw [normKerLp, normKerLp, inner_smul_left, inner_smul_right, inner_kerLp_kerLp,
-    Complex.conj_ofReal, normKernel, sub_eq_add_neg, Real.exp_add, Complex.ofReal_mul]
-  ring
-
 /-- The normalized kernels are uniformly bounded below and above on the diagonal. -/
 private lemma exists_diag_bounds (hφ : IsWeight m M φ) :
     ∃ c₀ C₀ : ℝ, 0 < c₀ ∧ 0 < C₀ ∧ ∀ z : Cn n,
       c₀ ≤ (fockKernel φ z z).re * Real.exp (-φ z) ^ 2 ∧
         (fockKernel φ z z).re * Real.exp (-φ z) ^ 2 ≤ C₀ := by
-  obtain ⟨c₀, C₀, hc₀, hC₀, hker⟩ := exists_kernel_bounds n hφ.pos M
-  have hb := hker φ hφ
+  obtain ⟨c₀, C₀, hc₀, hC₀, hker⟩ := exists_normKernel_bounds n hφ.pos M
+  obtain ⟨hlow, hup⟩ := hker φ hφ
   refine ⟨c₀, C₀, hc₀, hC₀, fun z ↦ ?_⟩
-  have e2 : Real.exp (-2 * φ z) = Real.exp (-φ z) ^ 2 := by
-    rw [sq, ← Real.exp_add]; ring_nf
-  have e3 : Real.exp (-φ z - φ z) = Real.exp (-φ z) ^ 2 := by
-    rw [sq, ← Real.exp_add]; ring_nf
-  refine ⟨e2 ▸ hb.1 z, ?_⟩
-  have := hb.2 z z
-  rw [sub_self, norm_zero, mul_zero, Real.exp_zero, mul_one, e3] at this
-  exact (mul_le_mul_of_nonneg_right (Complex.re_le_norm _) (sq_nonneg _)).trans this
+  have e : (normKernel φ z z).re = (fockKernel φ z z).re * Real.exp (-φ z) ^ 2 := by
+    rw [normKernel, Complex.re_mul_ofReal, sq, ← Real.exp_add, sub_eq_add_neg]
+  refine ⟨e ▸ hlow z, e ▸ (Complex.re_le_norm _).trans ((hup z z).trans_eq ?_)⟩
+  rw [sub_self, norm_zero, mul_zero, Real.exp_zero, mul_one]
 
+/-- The norm of the kernel in `L²` is its value on the diagonal. -/
 private lemma norm_sq_kerLp (hφ : IsWeight m M φ) (x : Cn n) :
     ‖kerLp hφ x‖ ^ 2 = (fockKernel φ x x).re := by
   rw [← inner_kerLp_kerLp hφ x x]
   exact (inner_self_eq_norm_sq (𝕜 := ℂ) _).symm
 
+/-- The size of the coefficients of a Riesz basis of multiples of kernels. -/
+private lemma norm_sq_coeff_bounds (hφ : IsWeight m M φ) {a : Λ → ℂ} {A B c₀ C₀ : ℝ}
+    (hc₀ : 0 < c₀) (hC₀ : 0 < C₀)
+    (hdiag : ∀ z : Cn n, c₀ ≤ (fockKernel φ z z).re * Real.exp (-φ z) ^ 2 ∧
+      (fockKernel φ z z).re * Real.exp (-φ z) ^ 2 ≤ C₀)
+    (h1 : ∀ i : Λ, A ≤ ‖a i • kerLp hφ i‖ ^ 2 ∧ ‖a i • kerLp hφ i‖ ^ 2 ≤ B) (i : Λ) :
+    A / C₀ * Real.exp (-φ i) ^ 2 ≤ ‖a i‖ ^ 2 ∧
+      ‖a i‖ ^ 2 ≤ B / c₀ * Real.exp (-φ i) ^ 2 := by
+  have h2 : ‖a i • kerLp hφ i‖ ^ 2 = ‖a i‖ ^ 2 * (fockKernel φ i i).re := by
+    rw [norm_smul, mul_pow, norm_sq_kerLp]
+  have h3 := h1 i
+  rw [h2] at h3
+  have hd := hdiag i
+  have hE2 : 0 < Real.exp (-φ i) ^ 2 := pow_pos (Real.exp_pos _) 2
+  constructor
+  · rw [div_mul_eq_mul_div, div_le_iff₀ hC₀]
+    calc A * Real.exp (-φ i) ^ 2
+        ≤ ‖a i‖ ^ 2 * (fockKernel φ i i).re * Real.exp (-φ i) ^ 2 :=
+          mul_le_mul_of_nonneg_right h3.1 hE2.le
+      _ = ‖a i‖ ^ 2 * ((fockKernel φ i i).re * Real.exp (-φ i) ^ 2) := by ring
+      _ ≤ ‖a i‖ ^ 2 * C₀ := mul_le_mul_of_nonneg_left hd.2 (sq_nonneg _)
+  · rw [div_mul_eq_mul_div, le_div_iff₀ hc₀]
+    calc ‖a i‖ ^ 2 * c₀
+        ≤ ‖a i‖ ^ 2 * ((fockKernel φ i i).re * Real.exp (-φ i) ^ 2) :=
+          mul_le_mul_of_nonneg_left hd.1 (sq_nonneg _)
+      _ = ‖a i‖ ^ 2 * (fockKernel φ i i).re * Real.exp (-φ i) ^ 2 := by ring
+      _ ≤ B * Real.exp (-φ i) ^ 2 := mul_le_mul_of_nonneg_right h3.2 hE2.le
+
 /-- The normalized kernels at the points of a Riesz basis of multiples of kernels form a Riesz
 sequence. -/
-theorem exists_riesz_bounds_normKerLp (hφ : IsWeight m M φ) {a : Λ → ℂ}
+theorem exists_riesz_bounds_kHat (hφ : IsWeight m M φ) {a : Λ → ℂ}
     (h : IsRieszBasisOfKernels φ Λ a) :
     ∃ L U : ℝ, 0 < L ∧ 0 < U ∧ ∀ (s : Finset Λ) (e : Λ → ℂ),
-      L * ∑ i ∈ s, ‖e i‖ ^ 2 ≤ ‖∑ i ∈ s, e i • normKerLp hφ i‖ ^ 2 ∧
-        ‖∑ i ∈ s, e i • normKerLp hφ i‖ ^ 2 ≤ U * ∑ i ∈ s, ‖e i‖ ^ 2 := by
+      L * ∑ i ∈ s, ‖e i‖ ^ 2 ≤ ‖∑ i ∈ s, e i • kHat hφ i‖ ^ 2 ∧
+        ‖∑ i ∈ s, e i • kHat hφ i‖ ^ 2 ≤ U * ∑ i ∈ s, ‖e i‖ ^ 2 := by
   classical
   obtain ⟨A, B₀, hA, hAB⟩ := h.bounds
   set B : ℝ := max B₀ 1
@@ -189,28 +203,9 @@ theorem exists_riesz_bounds_normKerLp (hφ : IsWeight m M φ) {a : Λ → ℂ}
     rw [h1, h2, ← hnorm] at this
     exact ⟨this.1, this.2.trans (mul_le_mul_of_nonneg_right (le_max_left _ _)
       (Finset.sum_nonneg fun _ _ ↦ by positivity))⟩
-  -- the size of the coefficients
-  have ha : ∀ i : Λ, A / C₀ * E i ^ 2 ≤ ‖a i‖ ^ 2 ∧ ‖a i‖ ^ 2 ≤ B / c₀ * E i ^ 2 := by
-    intro i
+  have ha := norm_sq_coeff_bounds hφ hc₀ hC₀ hdiag fun i ↦ by
     have h1 := hRiesz {i} fun _ ↦ 1
-    simp only [Finset.sum_singleton, norm_one, one_pow, mul_one, one_mul] at h1
-    have h2 : ‖a i • kerLp hφ i‖ ^ 2 = ‖a i‖ ^ 2 * (fockKernel φ i i).re := by
-      rw [norm_smul, mul_pow, norm_sq_kerLp]
-    rw [h2] at h1
-    have hd : c₀ ≤ (fockKernel φ i i).re * E i ^ 2 ∧ (fockKernel φ i i).re * E i ^ 2 ≤ C₀ :=
-      hdiag i
-    have hE2 : 0 < E i ^ 2 := pow_pos (hE i) 2
-    constructor
-    · rw [div_mul_eq_mul_div, div_le_iff₀ hC₀]
-      calc A * E i ^ 2 ≤ ‖a i‖ ^ 2 * (fockKernel φ i i).re * E i ^ 2 :=
-            mul_le_mul_of_nonneg_right h1.1 hE2.le
-        _ = ‖a i‖ ^ 2 * ((fockKernel φ i i).re * E i ^ 2) := by ring
-        _ ≤ ‖a i‖ ^ 2 * C₀ := mul_le_mul_of_nonneg_left hd.2 (sq_nonneg _)
-    · rw [div_mul_eq_mul_div, le_div_iff₀ hc₀]
-      calc ‖a i‖ ^ 2 * c₀ ≤ ‖a i‖ ^ 2 * ((fockKernel φ i i).re * E i ^ 2) :=
-            mul_le_mul_of_nonneg_left hd.1 (sq_nonneg _)
-        _ = ‖a i‖ ^ 2 * (fockKernel φ i i).re * E i ^ 2 := by ring
-        _ ≤ B * E i ^ 2 := mul_le_mul_of_nonneg_right h1.2 hE2.le
+    simpa only [Finset.sum_singleton, norm_one, one_pow, mul_one, one_mul] using h1
   have ha0 : ∀ i : Λ, a i ≠ 0 := fun i h0 ↦ by
     have := (ha i).1
     rw [h0, norm_zero, zero_pow two_ne_zero] at this
@@ -222,13 +217,13 @@ theorem exists_riesz_bounds_normKerLp (hφ : IsWeight m M φ) {a : Λ → ℂ}
   have hU : 0 < U := div_pos (mul_pos hB hC₀) hA
   refine ⟨L, U, hL, hU, ?_⟩
   have hframe : ∀ (s : Finset Λ) (e : Λ → ℂ),
-      L * ∑ i ∈ s, ‖e i‖ ^ 2 ≤ ‖∑ i ∈ s, e i • normKerLp hφ i‖ ^ 2 ∧
-        ‖∑ i ∈ s, e i • normKerLp hφ i‖ ^ 2 ≤ U * ∑ i ∈ s, ‖e i‖ ^ 2 := by
+      L * ∑ i ∈ s, ‖e i‖ ^ 2 ≤ ‖∑ i ∈ s, e i • kHat hφ i‖ ^ 2 ∧
+        ‖∑ i ∈ s, e i • kHat hφ i‖ ^ 2 ≤ U * ∑ i ∈ s, ‖e i‖ ^ 2 := by
     intro s e
     set c : Λ → ℂ := fun i ↦ e i * (E i : ℂ) / a i with hc
-    have h1 : ∑ i ∈ s, e i • normKerLp hφ i = ∑ i ∈ s, (c i * a i) • kerLp hφ i := by
+    have h1 : ∑ i ∈ s, e i • kHat hφ i = ∑ i ∈ s, (c i * a i) • kerLp hφ i := by
       refine Finset.sum_congr rfl fun i _ ↦ ?_
-      rw [normKerLp, smul_smul, hc]
+      rw [kHat, smul_smul, hc]
       simp only [div_mul_cancel₀ _ (ha0 i)]
       rfl
     have h2 : ∀ i : Λ, c₀ / B * ‖e i‖ ^ 2 ≤ ‖c i‖ ^ 2 ∧ ‖c i‖ ^ 2 ≤ C₀ / A * ‖e i‖ ^ 2 := by
@@ -257,9 +252,9 @@ theorem exists_riesz_bounds_normKerLp (hφ : IsWeight m M φ) {a : Λ → ℂ}
 
 /-- A set whose normalized kernels satisfy the upper bound of a Riesz sequence is relatively
 separated. -/
-theorem isRelativelySeparated_of_normKerLp_bound (hφ : IsWeight m M φ) {U : ℝ} (hU : 0 ≤ U)
+theorem isRelativelySeparated_of_kHat_bound (hφ : IsWeight m M φ) {U : ℝ} (hU : 0 ≤ U)
     (hbessel : ∀ (s : Finset Λ) (e : Λ → ℂ),
-      ‖∑ i ∈ s, e i • normKerLp hφ i‖ ^ 2 ≤ U * ∑ i ∈ s, ‖e i‖ ^ 2) :
+      ‖∑ i ∈ s, e i • kHat hφ i‖ ^ 2 ≤ U * ∑ i ∈ s, ‖e i‖ ^ 2) :
     IsRelativelySeparated Λ := by
   classical
   obtain ⟨c₀, C₀, hc₀, _, hdiag⟩ := exists_diag_bounds hφ
@@ -267,16 +262,12 @@ theorem isRelativelySeparated_of_normKerLp_bound (hφ : IsWeight m M φ) {U : �
   have hb := hker φ hφ
   set E : Cn n → ℝ := fun z ↦ Real.exp (-φ z)
   have hE : ∀ z, 0 < E z := fun z ↦ Real.exp_pos _
-  have hkx : ∀ x : Cn n, ‖normKerLp hφ x‖ ^ 2 ≤ C₀ := by
+  have hkx : ∀ x : Cn n, ‖kHat hφ x‖ ^ 2 ≤ C₀ := by
     intro x
-    rw [normKerLp, norm_smul, mul_pow, norm_sq_kerLp, Complex.norm_real,
+    rw [kHat, norm_smul, mul_pow, norm_sq_kerLp, Complex.norm_real,
       Real.norm_of_nonneg (Real.exp_pos _).le, mul_comm]
     exact (hdiag x).2
-  set V : ℝ := (volume (ball (0 : Cn n) 1)).toReal with hV
-  have hV0 : 0 ≤ V := ENNReal.toReal_nonneg
-  set η : ℝ := c₀ / (2 * (C₁ * V + 1)) with hη
-  have hη0 : 0 < η := by positivity
-  obtain ⟨δ, hδ, hmod⟩ := exists_abs_sub_le n M hη0
+  obtain ⟨δ, hδ, hmod⟩ := exists_half_le_of_dist_le n M hC₁.le hc₀
   have hnear : ∀ x z : Cn n, dist x z ≤ δ → c₀ / 2 ≤ ‖normKernel φ z x‖ := by
     intro x z hxz
     set f : Cn n → ℂ := fun w ↦ fockKernel φ w x * (E x : ℂ) with hf
@@ -291,24 +282,12 @@ theorem isRelativelySeparated_of_normKerLp_bound (hφ : IsWeight m M φ) {U : �
       rw [mul_assoc, ← sq]
       exact (hdiag x).1.trans
         (mul_le_mul_of_nonneg_right (Complex.re_le_norm _) (sq_nonneg _))
-    have hint : ∫⁻ w in ball x 1, ENNReal.ofReal (‖f w‖ * Real.exp (-φ w)) ≤
-        ENNReal.ofReal (C₁ * V) := by
-      refine (setLIntegral_mono measurable_const fun w _ ↦ ENNReal.ofReal_le_ofReal
-        (show ‖f w‖ * Real.exp (-φ w) ≤ C₁ from ?_)).trans ?_
-      · rw [hfn, normKernel, norm_mul, Complex.norm_real,
-          Real.norm_of_nonneg (Real.exp_pos _).le]
-        exact (hb.2 w x).trans (mul_le_of_le_one_right hC₁.le (Real.exp_le_one_iff.2
-          (by nlinarith [norm_nonneg (w - x)])))
-      · rw [setLIntegral_const, Measure.addHaar_ball_center, ENNReal.ofReal_mul hC₁.le, hV,
-          ENNReal.ofReal_toReal measure_ball_lt_top.ne]
-    have h1 := (hmod m φ hφ f ((differentiable_fockKernel hφ x).mul_const _) x z hxz).trans
-      (mul_le_mul' le_rfl hint)
-    rw [← ENNReal.ofReal_mul hη0.le, ENNReal.ofReal_le_ofReal_iff (by positivity)] at h1
-    have h2 : η * (C₁ * V) ≤ c₀ / 2 := by
-      rw [hη, div_mul_eq_mul_div, div_le_iff₀ (by positivity)]
-      nlinarith [mul_nonneg hC₁.le hV0, hc₀.le]
+    have hfC : ∀ w, ‖f w‖ * Real.exp (-φ w) ≤ C₁ := fun w ↦ by
+      rw [hfn, normKernel, norm_mul, Complex.norm_real, Real.norm_of_nonneg (Real.exp_pos _).le]
+      exact (hb.2 w x).trans (mul_le_of_le_one_right hC₁.le (Real.exp_le_one_iff.2
+        (by nlinarith [norm_nonneg (w - x)])))
     rw [← hfn]
-    linarith [(le_abs_self _).trans (h1.trans h2)]
+    exact hmod m φ hφ f ((differentiable_fockKernel hφ x).mul_const _) hfC x z hxz hfx
   -- the number of points near a given point
   obtain ⟨N, hN⟩ := exists_nat_ge (U * C₀ / (c₀ / 2) ^ 2)
   have hcount : ∀ x : Cn n, (Λ ∩ ball x δ).encard ≤ N := by
@@ -326,9 +305,9 @@ theorem isRelativelySeparated_of_normKerLp_bound (hφ : IsWeight m M φ) {U : �
       exact_mod_cast htc
     have h1 : (s.card : ℝ) * (c₀ / 2) ^ 2 ≤ U * C₀ := by
       have h2 : ∑ i ∈ s, (c₀ / 2) ^ 2 ≤
-          ∑ i ∈ s, ‖inner ℂ (normKerLp hφ i) (normKerLp hφ x)‖ ^ 2 := by
+          ∑ i ∈ s, ‖inner ℂ (kHat hφ i) (kHat hφ x)‖ ^ 2 := by
         refine Finset.sum_le_sum fun i hi ↦ pow_le_pow_left₀ (by positivity) ?_ 2
-        rw [inner_normKerLp]
+        rw [inner_kHat_kHat]
         have hi' : (i : Cn n) ∈ t := htf.mem_toFinset.1 (Finset.mem_subtype.1 hi)
         refine hnear x i ?_
         rw [dist_comm]
@@ -360,8 +339,8 @@ private lemma isSamplingSeq_two_of_riesz_bounds (hφ : IsWeight m M φ) {a : Λ 
     (h : IsRieszBasisOfKernels φ Λ a) {L U : ℝ} (hL : 0 < L)
     (hU : 0 < U)
     (hframe : ∀ (s : Finset Λ) (e : Λ → ℂ),
-      L * ∑ i ∈ s, ‖e i‖ ^ 2 ≤ ‖∑ i ∈ s, e i • normKerLp hφ i‖ ^ 2 ∧
-        ‖∑ i ∈ s, e i • normKerLp hφ i‖ ^ 2 ≤ U * ∑ i ∈ s, ‖e i‖ ^ 2) :
+      L * ∑ i ∈ s, ‖e i‖ ^ 2 ≤ ‖∑ i ∈ s, e i • kHat hφ i‖ ^ 2 ∧
+        ‖∑ i ∈ s, e i • kHat hφ i‖ ^ 2 ≤ U * ∑ i ∈ s, ‖e i‖ ^ 2) :
     IsSamplingSeq φ 2 Λ := by
   classical
   have hcomp := h.complete
@@ -371,24 +350,24 @@ private lemma isSamplingSeq_two_of_riesz_bounds (hφ : IsWeight m M φ) {a : Λ 
   have hfL := memLp_two_of_memFock hφ.continuous hf
   set g := hfL.toLp _ with hg
   have hga : g =ᵐ[volume] fun z ↦ f z * (Real.exp (-φ z) : ℂ) := hfL.coeFn_toLp
-  have hco : ∀ i : Λ, ‖inner ℂ (normKerLp hφ i) g‖ = ‖f i‖ * Real.exp (-φ i) := by
+  have hco : ∀ i : Λ, ‖inner ℂ (kHat hφ i) g‖ = ‖f i‖ * Real.exp (-φ i) := by
     intro i
-    simp only [normKerLp, inner_smul_left, Complex.conj_ofReal]
+    simp only [kHat, inner_smul_left, Complex.conj_ofReal]
     rw [inner_kerLp hφ hf hga, norm_mul, Complex.norm_real, Real.norm_of_nonneg (hE _).le,
       mul_comm]
-  have hbes : ∀ s : Finset Λ, ∑ i ∈ s, ‖inner ℂ (normKerLp hφ i) g‖ ^ 2 ≤ U * ‖g‖ ^ 2 :=
-    sum_sq_inner_le (k := fun i : Λ ↦ normKerLp hφ i) hU.le (fun s e ↦ (hframe s e).2) g
-  have hsum : Summable fun i : Λ ↦ ‖inner ℂ (normKerLp hφ i) g‖ ^ 2 :=
+  have hbes : ∀ s : Finset Λ, ∑ i ∈ s, ‖inner ℂ (kHat hφ i) g‖ ^ 2 ≤ U * ‖g‖ ^ 2 :=
+    sum_sq_inner_le (k := fun i : Λ ↦ kHat hφ i) hU.le (fun s e ↦ (hframe s e).2) g
+  have hsum : Summable fun i : Λ ↦ ‖inner ℂ (kHat hφ i) g‖ ^ 2 :=
     summable_of_sum_le (fun _ ↦ by positivity) hbes
-  set T : ℝ := ∑' i : Λ, ‖inner ℂ (normKerLp hφ i) g‖ ^ 2 with hT
+  set T : ℝ := ∑' i : Λ, ‖inner ℂ (kHat hφ i) g‖ ^ 2 with hT
   have hT0 : 0 ≤ T := tsum_nonneg fun _ ↦ by positivity
   have hTU : T ≤ U * ‖g‖ ^ 2 := hsum.tsum_le_of_sum_le hbes
   -- completeness
-  have hmemV : ∀ i : Λ, normKerLp hφ i ∈ fockSubmodule φ := by
+  have hmemV : ∀ i : Λ, kHat hφ i ∈ fockSubmodule φ := by
     intro i
     exact (fockSubmodule φ).smul_mem _ ⟨fun z ↦ fockKernel φ z i,
       differentiable_fockKernel hφ i, coeFn_kerLp hφ i⟩
-  set W := (Submodule.span ℂ (range fun i : Λ ↦ normKerLp hφ i)).topologicalClosure
+  set W := (Submodule.span ℂ (range fun i : Λ ↦ kHat hφ i)).topologicalClosure
   have hWV : W ≤ fockSubmodule φ :=
     Submodule.topologicalClosure_minimal _
       (Submodule.span_le.2 (range_subset_iff.2 hmemV)) (isClosed_fockSubmodule hφ)
@@ -409,7 +388,7 @@ private lemma isSamplingSeq_two_of_riesz_bounds (hφ : IsWeight m M φ) {a : Λ 
       have h1 : inner ℂ (kerLp hφ i) z = 0 := by
         have h2 := Submodule.inner_right_of_mem_orthogonal
           (Submodule.le_topologicalClosure _ (Submodule.subset_span (mem_range_self i))) hz
-        simp only [normKerLp, inner_smul_left, Complex.conj_ofReal] at h2
+        simp only [kHat, inner_smul_left, Complex.conj_ofReal] at h2
         exact (mul_eq_zero.1 h2).resolve_left (Complex.ofReal_ne_zero.2 (hE _).ne')
       rw [inner_kerLp hφ huF huz] at h1
       have h3 := (isReproducingKernel_fockKernel hφ).reproduces u huF i
@@ -426,12 +405,12 @@ private lemma isSamplingSeq_two_of_riesz_bounds (hφ : IsWeight m M φ) {a : Λ 
     rw [hyz, hz0, add_zero]
     exact hy
   have hLT : L * ‖g‖ ^ 2 ≤ T :=
-    sq_le_of_mem_closure (k := fun i : Λ ↦ normKerLp hφ i) hL (fun s e ↦ (hframe s e).1) hsum hgW
+    sq_le_of_mem_closure (k := fun i : Λ ↦ kHat hφ i) hL (fun s e ↦ (hframe s e).1) hsum hgW
   have hfn : fockNorm φ 2 f = ENNReal.ofReal ‖g‖ := by
     rw [fockNorm_eq_eLpNorm hφ.continuous hf.1.continuous, ofReal_norm, hg, Lp.eNorm_toLp]
   have hsn : seqNorm φ 2 Λ f = ENNReal.ofReal (Real.sqrt T) := by
     have h1 : ∀ i : Λ, ENNReal.ofReal (‖f i‖ * Real.exp (-φ i)) ^ (2 : ℝ) =
-        ENNReal.ofReal (‖inner ℂ (normKerLp hφ i) g‖ ^ 2) := by
+        ENNReal.ofReal (‖inner ℂ (kHat hφ i) g‖ ^ 2) := by
       intro i
       rw [← hco, ENNReal.ofReal_rpow_of_nonneg (norm_nonneg _) (by norm_num), Real.rpow_two]
     rw [seqNorm, ite_eq_right ENNReal.ofNat_ne_top, ENNReal.toReal_ofNat, tsum_congr h1,
@@ -460,18 +439,18 @@ interpolating set for `A²_φ`. -/
 theorem isSamplingSeq_and_isInterpolatingSeq_of_isRieszBasisOfKernels (hφ : IsWeight m M φ)
     {a : Λ → ℂ} (h : IsRieszBasisOfKernels φ Λ a) :
     IsSamplingSeq φ 2 Λ ∧ IsInterpolatingSeq φ 2 Λ := by
-  obtain ⟨L, U, hL, hU, hframe⟩ := exists_riesz_bounds_normKerLp hφ h
-  have hrel := isRelativelySeparated_of_normKerLp_bound hφ hU.le fun s e ↦ (hframe s e).2
+  obtain ⟨L, U, hL, hU, hframe⟩ := exists_riesz_bounds_kHat hφ h
+  have hrel := isRelativelySeparated_of_kHat_bound hφ hU.le fun s e ↦ (hframe s e).2
   refine ⟨isSamplingSeq_two_of_riesz_bounds hφ h hL hU hframe,
     isInterpolatingSeq_of_gram hφ hrel hL (fun c ↦ ?_) one_le_two⟩
   have h1 := (hframe c.support c).1
-  have h2 : ‖∑ i ∈ c.support, c i • normKerLp hφ i‖ ^ 2 = (∑ x ∈ c.support, ∑ y ∈ c.support,
+  have h2 : ‖∑ i ∈ c.support, c i • kHat hφ i‖ ^ 2 = (∑ x ∈ c.support, ∑ y ∈ c.support,
       conj (c x) * normKernel φ x y * c y).re := by
     rw [← inner_self_eq_norm_sq (𝕜 := ℂ), sum_inner]
     refine congrArg Complex.re (Finset.sum_congr rfl fun x _ ↦ ?_)
     rw [inner_sum]
     refine Finset.sum_congr rfl fun y _ ↦ ?_
-    rw [inner_smul_left, inner_smul_right, inner_normKerLp]
+    rw [inner_smul_left, inner_smul_right, inner_kHat_kHat]
     ring
   exact h1.trans_eq h2
 

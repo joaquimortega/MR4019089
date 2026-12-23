@@ -172,7 +172,7 @@ private theorem tsum_mul_conj_dual_comm {J X : Type*} (F : J → X → ℂ) (B :
     (hF : ∀ x, ∑' γ, ‖F γ x‖ₑ ≠ ∞) (x z : X) :
     ∑' γ, F γ x * conj (∑' i, B i γ * F i z) = ∑' γ, (∑' i, B i γ * F i x) * conj (F γ z) := by
   have hs : Summable (fun q : J × J ↦ F q.1 x * B q.1 q.2 * conj (F q.2 z)) := by
-    refine summable_of_tsum_enorm_ne_top (ne_top_of_le_ne_top (b := (C : ℝ≥0∞) *
+    refine Summable.of_eNorm (ne_top_of_le_ne_top (b := (C : ℝ≥0∞) *
       ((∑' γ, ‖F γ x‖ₑ) * ∑' γ, ‖F γ z‖ₑ)) (ENNReal.mul_ne_top ENNReal.coe_ne_top
       (ENNReal.mul_ne_top (hF x) (hF z))) ?_)
     rw [← ENNReal.tsum_mul_right, ← ENNReal.tsum_mul_left, tsum_prod']
@@ -193,6 +193,141 @@ private theorem tsum_mul_conj_dual_comm {J X : Type*} (F : J → X → ℂ) (B :
         rw [← tsum_mul_right]
         exact tsum_congr fun γ ↦ by rw [mul_comm (F γ x)]
 
+omit [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E] [BorelSpace E]
+    [(volume : Measure E).IsAddHaarMeasure] in
+/-- The inner product with an element of `L²` with a representative `φ`. -/
+private theorem inner_eq_integral_mul_conj {a : Lp ℂ 2 (volume : Measure E)} {φ : E → ℂ}
+    (ha : a =ᵐ[volume] φ) (f : Lp ℂ 2 (volume : Measure E)) :
+    inner ℂ a f = ∫ x, f x * conj (φ x) := by
+  rw [MeasureTheory.L2.inner_def]
+  refine integral_congr_ae ?_
+  filter_upwards [ha] with x hx
+  rw [RCLike.inner_apply, hx]
+
+/-- The expansion of the elements of `V` in the frame, with bounded coefficients, and the value of
+the integral operator of the kernel `∑ G_γ(x) conj F_γ(z)` on them. -/
+private theorem exists_coeff_of_mem {V : Submodule ℂ (Lp ℂ 2 (volume : Measure E))}
+    (hVc : IsClosed (V : Set (Lp ℂ 2 (volume : Measure E)))) {Γ : Set E} {Θ W₁ : E → ℝ≥0∞}
+    {N : ℕ} {F : Γ → E → ℂ} (hF : IsLocFamily N ((↑) : Γ → E) Θ F) (hFc : ∀ γ, Continuous (F γ))
+    (k : Γ → V) (hkae : ∀ γ, ((k γ : Lp ℂ 2 (volume : Measure E)) : E → ℂ) =ᵐ[volume] F γ)
+    (hW₁ : amalgamNorm W₁ < ∞) {B : Γ → Γ → ℂ} (hBle : ∀ i j, ‖B i j‖ₑ ≤ W₁ ((i : E) - j))
+    (hsummable : ∀ g f : V,
+      Summable fun q : Γ × Γ ↦ inner ℂ g (k q.1) * B q.1 q.2 * inner ℂ (k q.2) f)
+    (hrepr : ∀ g f : V,
+      inner ℂ g f = ∑' q : Γ × Γ, inner ℂ g (k q.1) * B q.1 q.2 * inner ℂ (k q.2) f)
+    {G : Γ → E → ℂ} (hG : ∀ γ x, G γ x = ∑' i, B i γ * F i x)
+    (hGfin : ∀ x, ∑' γ, ‖G γ x‖ₑ ≠ ∞) {f : Lp ℂ 2 (volume : Measure E)} (hf : f ∈ V)
+    (hfin : ∑' γ, ‖inner ℂ (k γ : Lp ℂ 2 (volume : Measure E)) f‖ₑ ^ 2 < ∞) :
+    ∃ d : Γ → ℂ, (∃ M : ℝ≥0, ∀ i, ‖d i‖ₑ ≤ M) ∧
+      (∀ x, ∫ z, (∑' γ, G γ x * conj (F γ z)) * f z = ∑' i, d i * F i x) ∧
+      f =ᵐ[volume] fun x ↦ ∑' i, d i * F i x := by
+  classical
+  have hN := hF.relSep
+  have := hN.countable
+  have : CompleteSpace V := hVc.completeSpace_coe
+  have hFsum : ∀ x, ∑' γ : Γ, ‖F γ x‖ₑ ≠ ∞ := fun x ↦ by
+    have := hF.tsum_enorm_ne_top (c := fun _ ↦ 1) (M := 1) (fun _ ↦ by simp) x
+    simpa using this
+  set a : Γ → ℂ := fun j ↦ inner ℂ (k j : Lp ℂ 2 (volume : Measure E)) f with ha
+  set d : Γ → ℂ := fun i ↦ ∑' j, B i j * a j with hd
+  have h2 : (1 : ℝ≥0∞) ≤ 2 := one_le_two
+  have haf : (lpE 2 fun j ↦ ‖a j‖ₑ) < ∞ := by
+    rw [lpE, ite_eq_right (ENNReal.ofNat_ne_top (n := 2))]
+    refine ENNReal.rpow_lt_top_of_nonneg (by positivity) (ne_of_lt ?_)
+    simp only [ENNReal.toReal_ofNat, ENNReal.rpow_ofNat]
+    exact hfin
+  have haM : ∀ j, ‖a j‖ₑ ≤ lpE 2 fun j ↦ ‖a j‖ₑ := fun j ↦
+    le_lpE h2 (fun j ↦ ‖a j‖ₑ) j
+  obtain ⟨CS, hCS⟩ := exists_lpE_tsum_sub_le hW₁ N
+  have hdf : (lpE 2 fun i ↦ ‖d i‖ₑ) < ∞ := by
+    refine lt_of_le_of_lt (b := CS * lpE 2 fun j ↦ ‖a j‖ₑ) ?_
+      (ENNReal.mul_lt_top ENNReal.coe_lt_top haf)
+    refine le_trans (lpE_mono fun i ↦ ?_)
+      (hCS ((↑) : Γ → E) ((↑) : Γ → E) hN hN 2 h2 fun j ↦ ‖a j‖ₑ)
+    refine eNorm_tsum_le_tsum_eNorm.trans (tsum_le_tsum fun j ↦ ?_)
+    rw [eNorm_mul]
+    exact mul_le_mul' (hBle i j) le_rfl
+  set M : ℝ≥0 := (lpE 2 fun i ↦ ‖d i‖ₑ).toNNReal with hMdef
+  have hdM : ∀ i, ‖d i‖ₑ ≤ M := fun i ↦ by
+    rw [hMdef, ENNReal.coe_toNNReal hdf.ne]
+    exact le_lpE h2 (fun i ↦ ‖d i‖ₑ) i
+  refine ⟨d, ⟨M, hdM⟩, fun x ↦ ?_, ?_⟩
+  · have h1 : ∫ z, (∑' γ, G γ x * conj (F γ z)) * f z = ∑' γ, G γ x * a γ := by
+      simp only [ha, inner_eq_integral_mul_conj (hkae _)]
+      exact integral_tsum_mul_conj hF hFc (fun γ ↦ G γ x) (hGfin x) (Lp.memLp f)
+    obtain ⟨CB, hCB⟩ := exists_tsum_sub_bounds hW₁ N
+    have hrow : ∀ i : Γ, ∑' γ : Γ, ‖B i γ‖ₑ * ‖a γ‖ₑ ≤ CB * lpE 2 fun j ↦ ‖a j‖ₑ := fun i ↦ by
+      refine (tsum_le_tsum fun γ ↦ mul_le_mul' (hBle i γ) (haM γ)).trans ?_
+      rw [ENNReal.tsum_mul_right]
+      exact mul_le_mul' ((hCB _ _ hN hN).1 i) le_rfl
+    have hfin : ∑' i : Γ, ‖F i x‖ₑ * ∑' γ : Γ, ‖B i γ‖ₑ * ‖a γ‖ₑ ≠ ∞ := by
+      refine ne_top_of_le_ne_top (b := (∑' i : Γ, ‖F i x‖ₑ) * (CB * lpE 2 fun j ↦ ‖a j‖ₑ))
+        (ENNReal.mul_ne_top (hFsum x) (ENNReal.mul_ne_top ENNReal.coe_ne_top haf.ne)) ?_
+      rw [← ENNReal.tsum_mul_right]
+      exact tsum_le_tsum fun i ↦ mul_le_mul' le_rfl (hrow i)
+    have h2 := tsum_mul_tsum_assoc (fun i ↦ F i x) B a hfin
+    rw [h1]
+    calc ∑' γ, G γ x * a γ = ∑' γ, (∑' i, F i x * B i γ) * a γ :=
+          tsum_congr fun γ ↦ by
+            simp only [hG, mul_comm (B _ γ)]
+      _ = ∑' i, F i x * d i := h2.symm
+      _ = ∑' i, d i * F i x := tsum_congr fun i ↦ mul_comm _ _
+  · obtain ⟨S, hS, hSae⟩ := hasSum_smul_of_locFamily hF hFc
+      (fun γ ↦ (k γ : Lp ℂ 2 (volume : Measure E))) hkae hdf hdM
+    have hSV : S ∈ V := hVc.mem_of_tendsto hS (Eventually.of_forall fun s ↦
+      V.sum_mem fun i _ ↦ V.smul_mem _ (k i).property)
+    have hSf : (⟨S, hSV⟩ : V) = ⟨f, hf⟩ := by
+      refine ext_inner_left ℂ fun g ↦ ?_
+      have h1 : HasSum (fun i ↦ inner ℂ (g : Lp ℂ 2 (volume : Measure E))
+          (d i • (k i : Lp ℂ 2 (volume : Measure E))))
+          (inner ℂ (g : Lp ℂ 2 (volume : Measure E)) S) := hS.mapL (innerSL ℂ (g : Lp ℂ 2 _))
+      rw [Submodule.coe_inner, ← h1.tsum_eq, hrepr g ⟨f, hf⟩, (hsummable g ⟨f, hf⟩).tsum_prod]
+      refine tsum_congr fun i ↦ ?_
+      rw [inner_smul_right]
+      simp only [hd]
+      rw [← tsum_mul_right]
+      refine tsum_congr fun j ↦ ?_
+      simp only [ha, Submodule.coe_inner]
+      ring
+    rw [← Subtype.mk.inj hSf]
+    exact hSae
+
+/-- The Gram matrix of a localized system of elements of `L²` is localized. -/
+private theorem exists_gram_envelope {J : Type*} {N : ℕ} {y : J → E} {Θ : E → ℝ≥0∞}
+    {φ : J → E → ℂ} (h : IsLocFamily N y Θ φ) (k : J → Lp ℂ 2 (volume : Measure E))
+    (hkae : ∀ j, k j =ᵐ[volume] φ j) :
+    ∃ W : E → ℝ≥0∞, amalgamNorm W < ∞ ∧ ∀ i j, ‖inner ℂ (k i) (k j)‖ₑ ≤ W (y i - y j) := by
+  obtain ⟨W, hW, hcomp⟩ :=
+    exists_lintegral_mul_le (E := E) (amalgamNorm_neg_lt_top h.norm_lt_top) h.norm_lt_top
+  refine ⟨W, hW, fun i j ↦ ?_⟩
+  rw [inner_eq_integral_mul_conj (hkae i)]
+  refine (eNorm_integral_le_lintegral_eNorm _).trans (le_trans ?_ (hcomp (y i) (y j)))
+  refine lintegral_mono_ae ?_
+  filter_upwards [hkae j] with x hx
+  rw [eNorm_mul, RCLike.eNorm_conj, hx, mul_comm]
+  refine mul_le_mul' (le_trans ?_ (le_sup1 _ _)) ((h.le j x).trans (le_sup1 _ _))
+  simpa only [neg_sub] using h.le i x
+
+/-- A function of the frame that is reproduced almost everywhere is reproduced everywhere. -/
+private theorem reproduces_of_coeff {J : Type*} {N : ℕ} {y : J → E} {Θ : E → ℝ≥0∞}
+    {φ : J → E → ℂ} (h : IsLocFamily N y Θ φ) (hφ : ∀ j, Continuous (φ j)) {K : E → E → ℂ} (j : J)
+    {a : E → ℂ} (ha : a =ᵐ[volume] φ j) (hae : ∀ᵐ x, a x = ∫ z, K x z * a z) {d : J → ℂ}
+    {M : ℝ≥0} (hdM : ∀ i, ‖d i‖ₑ ≤ M) (hd : ∀ x, ∫ z, K x z * a z = ∑' i, d i * φ i x) (x : E) :
+    φ j x = ∫ z, K x z * φ j z := by
+  have h1 : ∀ x, ∫ z, K x z * φ j z = ∫ z, K x z * a z := fun x ↦ by
+    refine integral_congr_ae ?_
+    filter_upwards [ha] with z hz
+    rw [hz]
+  have h2 : (fun x ↦ ∫ z, K x z * φ j z) = fun x ↦ ∑' i, d i * φ i x :=
+    funext fun x ↦ (h1 x).trans (hd x)
+  have h3 : φ j =ᵐ[volume] fun x ↦ ∫ z, K x z * φ j z := by
+    filter_upwards [hae, ha] with x hx hx'
+    rw [← hx', hx, h1]
+  have h4 : Continuous fun x ↦ ∫ z, K x z * φ j z := by
+    rw [h2]
+    exact h.continuous_tsum hφ hdM
+  exact congrFun ((Continuous.ae_eq_iff_eq volume (hφ j) h4).1 h3) x
+
 /-- The canonical dual frame of a localized frame is localized. -/
 theorem IsLocalizedFrame.exists_isLocFrame {V : Submodule ℂ (Lp ℂ 2 (volume : Measure E))}
     {Γ : Set E} {Θ : E → ℝ≥0∞} {F : Γ → E → ℂ} (h : IsLocalizedFrame V Γ Θ F) :
@@ -209,24 +344,13 @@ theorem IsLocalizedFrame.exists_isLocFrame {V : Submodule ℂ (Lp ℂ 2 (volume 
     fun γ ↦ (hm γ).coeFn_toLp
   have hF : IsLocFamily N ((↑) : Γ → E) Θ F := ⟨hN, hΘ, h.norm_le⟩
   -- the Gram matrix is localized
-  have hΘn : amalgamNorm (fun t ↦ Θ (-t)) < ∞ := amalgamNorm_neg_lt_top hΘ
-  obtain ⟨W₀, hW₀, hcomp₀⟩ := exists_lintegral_mul_le (E := E) hΘn hΘ
   have hinner : ∀ (γ : Γ) (f : Lp ℂ 2 (volume : Measure E)),
-      inner ℂ (k γ : Lp ℂ 2 (volume : Measure E)) f = ∫ x, f x * conj (F γ x) := by
-    intro γ f
-    rw [MeasureTheory.L2.inner_def]
-    refine integral_congr_ae ?_
-    filter_upwards [hkae γ] with x hx
-    rw [RCLike.inner_apply, hx]
-  have hgram : ∀ i j : Γ, ‖inner ℂ (k i) (k j)‖ₑ ≤ W₀ ((i : E) - j) := by
-    intro i j
-    rw [Submodule.coe_inner, hinner]
-    refine (eNorm_integral_le_lintegral_eNorm _).trans (le_trans ?_ (hcomp₀ (i : E) (j : E)))
-    refine lintegral_mono_ae ?_
-    filter_upwards [hkae j] with x hx
-    rw [eNorm_mul, RCLike.eNorm_conj, hx, mul_comm]
-    refine mul_le_mul' (le_trans ?_ (le_sup1 _ _)) ((h.norm_le j x).trans (le_sup1 _ _))
-    simpa only [neg_sub] using h.norm_le i x
+      inner ℂ (k γ : Lp ℂ 2 (volume : Measure E)) f = ∫ x, f x * conj (F γ x) := fun γ f ↦
+    inner_eq_integral_mul_conj (hkae γ) f
+  obtain ⟨W₀, hW₀, hgram₀⟩ := exists_gram_envelope hF
+    (fun γ ↦ (k γ : Lp ℂ 2 (volume : Measure E))) hkae
+  have hgram : ∀ i j : Γ, ‖inner ℂ (k i) (k j)‖ₑ ≤ W₀ ((i : E) - j) := hgram₀
+  have hΘn : amalgamNorm (fun t ↦ Θ (-t)) < ∞ := amalgamNorm_neg_lt_top hΘ
   obtain ⟨A, B₀, hA, hframe⟩ := h.frame
   have hlow : ∀ f : V, ENNReal.ofReal (A * ‖f‖ ^ 2) ≤ ∑' γ, ‖inner ℂ (k γ) f‖ₑ ^ 2 := by
     intro f
@@ -237,7 +361,7 @@ theorem IsLocalizedFrame.exists_isLocFrame {V : Submodule ℂ (Lp ℂ 2 (volume 
   obtain ⟨C₁, hC₁⟩ := exists_forall_le_of_amalgamNorm_lt_top hW₁
   have hBM : ∀ i j, ‖B i j‖ₑ ≤ C₁ := fun i j ↦ (hBle i j).trans (hC₁ _)
   -- the dual frame and the kernel
-  set G : Γ → E → ℂ := fun γ x ↦ ∑' i, B i γ * F i x with hG
+  set G : Γ → E → ℂ := fun γ x ↦ ∑' i, B i γ * F i x
   set K : E → E → ℂ := fun x z ↦ ∑' γ, F γ x * conj (G γ z)
   obtain ⟨W₂, hW₂, hcomp₂⟩ := exists_tsum_mul_le (E := E) hΘ hW₁ N
   have hGle : ∀ γ x, ‖G γ x‖ₑ ≤ W₂ (x - γ) := by
@@ -288,100 +412,25 @@ theorem IsLocalizedFrame.exists_isLocFrame {V : Submodule ℂ (Lp ℂ 2 (volume 
       (∃ M : ℝ≥0, ∀ i, ‖d i‖ₑ ≤ M) ∧ (∀ x, ∫ z, K x z * f z = ∑' i, d i * F i x) ∧
         f =ᵐ[volume] fun x ↦ ∑' i, d i * F i x := by
     intro f hf
-    set a : Γ → ℂ := fun j ↦ inner ℂ (k j : Lp ℂ 2 (volume : Measure E)) f with ha
-    set d : Γ → ℂ := fun i ↦ ∑' j, B i j * a j with hd
-    have h2 : (1 : ℝ≥0∞) ≤ 2 := one_le_two
-    have haf : (lpE 2 fun j ↦ ‖a j‖ₑ) < ∞ := by
-      rw [lpE, ite_eq_right (ENNReal.ofNat_ne_top (n := 2))]
-      refine ENNReal.rpow_lt_top_of_nonneg (by positivity) (ne_of_lt ?_)
-      simp only [ENNReal.toReal_ofNat, ENNReal.rpow_ofNat]
+    have hfin : ∑' γ, ‖inner ℂ (k γ : Lp ℂ 2 (volume : Measure E)) f‖ₑ ^ 2 < ∞ := by
       refine lt_of_le_of_lt (le_of_eq (tsum_congr fun γ ↦ ?_))
         ((hframe f hf).2.trans_lt ENNReal.ofReal_lt_top)
-      simp only [ha]
-      rw [hinner]
-    have haM : ∀ j, ‖a j‖ₑ ≤ lpE 2 fun j ↦ ‖a j‖ₑ := fun j ↦
-      le_lpE h2 (fun j ↦ ‖a j‖ₑ) j
-    obtain ⟨CS, hCS⟩ := exists_lpE_tsum_sub_le hW₁ N
-    have hdf : (lpE 2 fun i ↦ ‖d i‖ₑ) < ∞ := by
-      refine lt_of_le_of_lt (b := CS * lpE 2 fun j ↦ ‖a j‖ₑ) ?_
-        (ENNReal.mul_lt_top ENNReal.coe_lt_top haf)
-      refine le_trans (lpE_mono fun i ↦ ?_)
-        (hCS ((↑) : Γ → E) ((↑) : Γ → E) hN hN 2 h2 fun j ↦ ‖a j‖ₑ)
-      refine eNorm_tsum_le_tsum_eNorm.trans (tsum_le_tsum fun j ↦ ?_)
-      rw [eNorm_mul]
-      exact mul_le_mul' (hBle i j) le_rfl
-    set M : ℝ≥0 := (lpE 2 fun i ↦ ‖d i‖ₑ).toNNReal with hMdef
-    have hdM : ∀ i, ‖d i‖ₑ ≤ M := fun i ↦ by
-      rw [hMdef, ENNReal.coe_toNNReal hdf.ne]
-      exact le_lpE h2 (fun i ↦ ‖d i‖ₑ) i
-    refine ⟨d, ⟨M, hdM⟩, fun x ↦ ?_, ?_⟩
-    · have hGx : ∑' γ, ‖G γ x‖ₑ ≠ ∞ := by
-        have := hGfam.tsum_enorm_ne_top (c := fun _ ↦ 1) (M := 1) (fun _ ↦ by simp) x
-        simpa using this
-      have h1 : ∫ z, K x z * f z = ∑' γ, G γ x * a γ := by
-        simp only [hKeq', ha, hinner]
-        exact integral_tsum_mul_conj hF h.continuous (fun γ ↦ G γ x) hGx (Lp.memLp f)
-      obtain ⟨CB, hCB⟩ := exists_tsum_sub_bounds hW₁ N
-      have hrow : ∀ i : Γ, ∑' γ : Γ, ‖B i γ‖ₑ * ‖a γ‖ₑ ≤ CB * lpE 2 fun j ↦ ‖a j‖ₑ := fun i ↦ by
-        refine (tsum_le_tsum fun γ ↦ mul_le_mul' (hBle i γ) (haM γ)).trans ?_
-        rw [ENNReal.tsum_mul_right]
-        exact mul_le_mul' ((hCB _ _ hN hN).1 i) le_rfl
-      have hfin : ∑' i : Γ, ‖F i x‖ₑ * ∑' γ : Γ, ‖B i γ‖ₑ * ‖a γ‖ₑ ≠ ∞ := by
-        refine ne_top_of_le_ne_top (b := (∑' i : Γ, ‖F i x‖ₑ) * (CB * lpE 2 fun j ↦ ‖a j‖ₑ))
-          (ENNReal.mul_ne_top (hFsum x) (ENNReal.mul_ne_top ENNReal.coe_ne_top haf.ne)) ?_
-        rw [← ENNReal.tsum_mul_right]
-        exact tsum_le_tsum fun i ↦ mul_le_mul' le_rfl (hrow i)
-      have h2 := tsum_mul_tsum_assoc (fun i ↦ F i x) B a hfin
-      rw [h1]
-      calc ∑' γ, G γ x * a γ = ∑' γ, (∑' i, F i x * B i γ) * a γ :=
-            tsum_congr fun γ ↦ by
-              simp only [hG, mul_comm (B _ γ)]
-        _ = ∑' i, F i x * d i := h2.symm
-        _ = ∑' i, d i * F i x := tsum_congr fun i ↦ mul_comm _ _
-    · obtain ⟨S, hS, hSae⟩ := hasSum_smul_of_locFamily hF h.continuous
-        (fun γ ↦ (k γ : Lp ℂ 2 (volume : Measure E))) hkae hdf hdM
-      have hSV : S ∈ V := h.isClosed.mem_of_tendsto hS (Eventually.of_forall fun s ↦
-        V.sum_mem fun i _ ↦ V.smul_mem _ (k i).property)
-      have hSf : (⟨S, hSV⟩ : V) = ⟨f, hf⟩ := by
-        refine ext_inner_left ℂ fun g ↦ ?_
-        have h1 : HasSum (fun i ↦ inner ℂ (g : Lp ℂ 2 (volume : Measure E))
-            (d i • (k i : Lp ℂ 2 (volume : Measure E))))
-            (inner ℂ (g : Lp ℂ 2 (volume : Measure E)) S) := hS.mapL (innerSL ℂ (g : Lp ℂ 2 _))
-        rw [Submodule.coe_inner, ← h1.tsum_eq, hrepr g ⟨f, hf⟩, (hsummable g ⟨f, hf⟩).tsum_prod]
-        refine tsum_congr fun i ↦ ?_
-        rw [inner_smul_right]
-        simp only [hd]
-        rw [← tsum_mul_right]
-        refine tsum_congr fun j ↦ ?_
-        simp only [ha, Submodule.coe_inner]
-        ring
-      rw [← Subtype.mk.inj hSf]
-      exact hSae
+      rw [inner_eq_integral_mul_conj (hkae γ)]
+    have hGfin : ∀ x, ∑' γ, ‖G γ x‖ₑ ≠ ∞ := fun x ↦ by
+      have := hGfam.tsum_enorm_ne_top (c := fun _ ↦ 1) (M := 1) (fun _ ↦ by simp) x
+      simpa using this
+    obtain ⟨d, hdM, h1, h2⟩ := exists_coeff_of_mem h.isClosed hF h.continuous k hkae hW₁ hBle
+      hsummable hrepr (fun _ _ ↦ rfl) hGfin hf hfin
+    exact ⟨d, hdM, fun x ↦ by simp only [hKeq']; exact h1 x, h2⟩
   -- conclusion
   have hae : ∀ f ∈ V, ∀ᵐ x, f x = ∫ z, K x z * f z := by
     intro f hf
     obtain ⟨d, -, h1, h2⟩ := key f hf
     filter_upwards [h2] with x hx
     rw [hx, h1]
-  have hrepF : ∀ γ x, F γ x = ∫ z, K x z * F γ z := by
-    intro γ
+  have hrepF : ∀ γ x, F γ x = ∫ z, K x z * F γ z := fun γ ↦ by
     obtain ⟨d, ⟨M, hdM⟩, h1, -⟩ := key _ (k γ).property
-    have h3 : (fun x ↦ ∫ z, K x z * F γ z) = fun x ↦ ∑' i, d i * F i x := by
-      funext x
-      rw [← h1]
-      refine integral_congr_ae ?_
-      filter_upwards [hkae γ] with z hz
-      rw [hz]
-    have h4 : F γ =ᵐ[volume] fun x ↦ ∫ z, K x z * F γ z := by
-      filter_upwards [hae _ (k γ).property, hkae γ] with x hx hx'
-      rw [← hx', hx]
-      refine integral_congr_ae ?_
-      filter_upwards [hkae γ] with z hz
-      rw [hz]
-    have h5 : Continuous fun x ↦ ∫ z, K x z * F γ z := by
-      rw [h3]
-      exact hF.continuous_tsum h.continuous hdM
-    exact fun x ↦ congrFun ((Continuous.ae_eq_iff_eq volume (h.continuous γ) h5).1 h4) x
+    exact reproduces_of_coeff hF h.continuous γ (hkae γ) (hae _ (k γ).property) hdM h1
   have hrepG : ∀ γ x, G γ x = ∫ z, K x z * G γ z := fun γ x ↦ by
     have h1 := hF.integral_mul_tsum h.continuous (c := fun i ↦ B i γ) (M := C₁)
       (fun i ↦ hBM i γ) (hKint x)

@@ -7,7 +7,6 @@ module
 
 public import StrictDensity.Fock.Compactness
 public import StrictDensity.Fock.Frame
-public import StrictDensity.Abstract.WeakSets
 
 /-!
 # Auxiliary facts for weak limits of sampling and interpolating sets
@@ -33,16 +32,10 @@ theorem isWeight_comp_add {φ : Cn n → ℝ} (hφ : IsWeight m M φ) (a : Cn n)
   have h := IsWeight_translate hφ (-a) (H := fun _ ↦ 0) (differentiable_const 0)
   simpa only [sub_neg_eq_add, Complex.zero_re, add_zero] using h
 
+/-- The absolute value of the normalized kernel. -/
 theorem norm_normKernel (φ : Cn n → ℝ) (z w : Cn n) :
     ‖normKernel φ z w‖ = ‖fockKernel φ z w‖ * Real.exp (-φ z - φ w) := by
   rw [normKernel, norm_mul, Complex.norm_of_nonneg (Real.exp_pos _).le]
-
-/-- The off-diagonal decay of the normalized kernel. -/
-theorem exists_norm_normKernel_le (n : ℕ) {m : ℝ} (hm : 0 < m) (M : ℝ) :
-    ∃ c C : ℝ, 0 < c ∧ 0 < C ∧ ∀ φ : Cn n → ℝ, IsWeight m M φ → ∀ z w,
-      ‖normKernel φ z w‖ ≤ C * Real.exp (-c * ‖z - w‖) := by
-  obtain ⟨c, C, hc, hC, h⟩ := exists_kernel_bounds n hm M
-  exact ⟨c, C, hc, hC, fun φ hφ z w ↦ (norm_normKernel φ z w).trans_le ((h φ hφ).2 z w)⟩
 
 /-- The normalized kernel of the weight `φ(· + a) + Re H` is that of `φ` translated, up to factors
 of modulus one. -/
@@ -95,19 +88,15 @@ theorem exists_tsum_tail_le {W : Cn n → ℝ≥0∞} (hW : amalgamNorm W < ∞)
       ∑' j, {u : Cn n | r ≤ ‖u‖}.indicator (fun u ↦ W (u - z)) (y j) ≤ ε := by
   obtain ⟨C, hC⟩ := exists_tsum_indicator_le (Cn n)
   set T : ℕ → Set (Cn n) := fun k ↦ {u | (k : ℝ) ≤ ‖u‖} with hT
-  have hTm : ∀ k, MeasurableSet (T k) := fun k ↦
-    (isClosed_le continuous_const continuous_norm).measurableSet
   have h0 : Tendsto (fun k : ℕ ↦ ∫⁻ u, (T k).indicator (sup1 W) u) atTop (𝓝 0) := by
-    have h := tendsto_lintegral_of_dominated_convergence (μ := (volume : Measure (Cn n)))
-      (F := fun k u ↦ (T k).indicator (sup1 W) u) (f := fun _ ↦ 0) (sup1 W)
-      (fun k ↦ (measurable_sup1 W).indicator (hTm k))
-      (fun k ↦ Eventually.of_forall fun u ↦ indicator_le_self _ _ u) hW.ne
-      (Eventually.of_forall fun u ↦ ?_)
-    · simpa using h
-    refine tendsto_const_nhds.congr' ?_
-    filter_upwards [(tendsto_natCast_atTop_atTop (R := ℝ)).eventually_gt_atTop ‖u‖] with k hk
-    rw [indicator_of_notMem]
-    exact not_le.2 hk
+    have h := (tendsto_setLIntegral_sup1_tail hW).comp
+      (tendsto_atTop_add_const_right atTop (-1) (tendsto_natCast_atTop_atTop (R := ℝ)))
+    refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds h (fun _ ↦ zero_le)
+      fun k ↦ ?_
+    refine (lintegral_indicator_le _ _).trans (lintegral_mono_set fun u hu ↦ ?_)
+    change (k : ℝ) ≤ ‖u‖ at hu
+    rw [mem_compl_iff, mem_closedBall_zero_iff, not_le]
+    linarith
   have h1 : Tendsto (fun k : ℕ ↦ (C : ℝ≥0∞) * N * ∫⁻ u, (T k).indicator (sup1 W) u) atTop
       (𝓝 0) := by
     have := ENNReal.Tendsto.const_mul (a := (C : ℝ≥0∞) * N) h0
@@ -146,14 +135,6 @@ theorem tendstoLocallyUniformly_subseq {α β : Type*} [TopologicalSpace α] [Un
   obtain ⟨t, ht, h⟩ := h u hu x
   exact ⟨t, ht, hk.eventually h⟩
 
-/-- Locally uniform convergence along convergent points. -/
-theorem tendsto_apply_of_tendstoLocallyUniformly {α β : Type*} [TopologicalSpace α]
-    [UniformSpace β] {F : ℕ → α → β} {f : α → β} (h : TendstoLocallyUniformly F f atTop)
-    (hf : Continuous f) {x : ℕ → α} {a : α} (hx : Tendsto x atTop (𝓝 a)) :
-    Tendsto (fun j ↦ F j (x j)) atTop (𝓝 (f a)) := by
-  refine (tendstoLocallyUniformlyOn_univ.2 h).tendsto_comp hf.continuousWithinAt (mem_univ a) ?_
-  rwa [nhdsWithin_univ]
-
 /-- A bounded entire function belongs to `A^∞_φ`. -/
 theorem memFock_top_of_le {φ : Cn n → ℝ} {f : Cn n → ℂ} (hf : Differentiable ℂ f) {S : ℝ}
     (h : ∀ z, ‖f z‖ * Real.exp (-φ z) ≤ S) :
@@ -181,6 +162,73 @@ theorem exists_isRelSep_of_le_dist (n : ℕ) {δ : ℝ} (hδ : 0 < δ) :
   refine hN _ ?_ z
   rintro _ ⟨a, rfl⟩ _ ⟨b, rfl⟩ hab
   exact hsep a b fun h ↦ hab (h ▸ rfl)
+
+/-- If the terms of a series are bounded by an envelope at the points `p x`, and `s` contains all
+the indices with `p x` near the origin, the remainder is bounded by the tail of the envelope. -/
+private theorem norm_tsum_sub_sum_le {J : Type} {p : J → Cn n} {W : Cn n → ℝ≥0∞} {z : Cn n}
+    {r ε : ℝ} (hε : 0 ≤ ε)
+    (htail : ∑' x, {u : Cn n | r ≤ ‖u‖}.indicator (fun u ↦ W (u - z)) (p x) ≤ ENNReal.ofReal ε)
+    {v : J → ℂ} (hv : Summable v) {s : Finset J} (hfar : ∀ x ∉ s, r ≤ ‖p x‖)
+    (hvW : ∀ x, ‖v x‖ₑ ≤ W (p x - z)) : ‖∑' x, v x - ∑ x ∈ s, v x‖ ≤ ε := by
+  rw [← hv.sum_add_tsum_compl (s := s), add_sub_cancel_left,
+    ← ENNReal.ofReal_le_ofReal_iff hε, ofReal_norm]
+  refine eNorm_tsum_le_tsum_eNorm.trans (le_trans ?_ htail)
+  refine le_trans (tsum_le_tsum fun x ↦ ?_)
+    (tsum_comp_le_tsum_of_injective
+      (f := fun x : ((s : Set J)ᶜ : Set J) ↦ (x : J)) Subtype.val_injective _)
+  rw [indicator_of_mem (show p (x : J) ∈ {u : Cn n | r ≤ ‖u‖} from hfar _ x.property)]
+  exact hvW _
+
+/-- The terms at the points near the origin of a set that is close to the separated set `Γ` can be
+indexed by the points of `Γ`. -/
+private theorem exists_finset_sum_eq {J : Type} (p : J → Cn n) (hp : Function.Injective p)
+    {δ : ℝ} (hsep : ∀ a b, a ≠ b → δ ≤ dist (p a) (p b)) {Γ : Set (Cn n)}
+    (hΓsep : ∀ a ∈ Γ, ∀ b ∈ Γ, a ≠ b → δ ≤ dist a b) (T : Finset Γ) {r η : ℝ}
+    (hTmem : ∀ γ : Γ, γ ∈ T ↔ ‖(γ : Cn n)‖ ≤ r + 1) (y : Γ → Cn n) (v : J → ℂ) (g : Γ → ℂ)
+    (hη1 : η ≤ 1) (hη3 : η ≤ δ / 3) (hη0 : ∀ γ ∈ T, (y γ ∈ range p ∧ dist (y γ) γ < η) ∧
+      ∀ x, p x = y γ → v x = g γ) (hcov : range p ∩ ball 0 r ⊆ thickening η Γ) :
+    ∃ s : Finset J, ∑ x ∈ s, v x = ∑ γ ∈ T, g γ ∧ ∀ x ∉ s, r ≤ ‖p x‖ := by
+  classical
+  have hex : ∀ γ ∈ T, ∃ x, p x = y γ := fun γ hγ ↦ (hη0 γ hγ).1.1
+  set s : Finset J := (T.image y).preimage p hp.injOn with hs
+  have hsmem : ∀ x, x ∈ s ↔ ∃ γ ∈ T, y γ = p x := fun x ↦ by
+    rw [hs, Finset.mem_preimage, Finset.mem_image]
+  refine ⟨s, ?_, fun x hx ↦ ?_⟩
+  · symm
+    refine Finset.sum_bij (fun γ hγ ↦ (hex γ hγ).choose) (fun γ hγ ↦ ?_) (fun a ha b hb hab ↦ ?_)
+      (fun x hx ↦ ?_) (fun γ hγ ↦ ?_)
+    · exact (hsmem _).2 ⟨γ, hγ, (hex γ hγ).choose_spec.symm⟩
+    · have h1 : y a = y b := by
+        rw [← (hex a ha).choose_spec, ← (hex b hb).choose_spec, hab]
+      by_contra hne
+      have h2 := hΓsep a a.property b b.property fun h ↦ hne (Subtype.ext h)
+      have h3 := (hη0 a ha).1.2
+      have h4 := (hη0 b hb).1.2
+      rw [h1] at h3
+      have h5 := dist_nonneg (x := y b) (y := (b : Cn n))
+      linarith [dist_triangle_left (a : Cn n) b (y b)]
+    · obtain ⟨γ, hγ, hγx⟩ := (hsmem x).1 hx
+      exact ⟨γ, hγ, hp (by rw [(hex γ hγ).choose_spec, hγx])⟩
+    · exact ((hη0 γ hγ).2 _ (hex γ hγ).choose_spec).symm
+  · by_contra! hlt
+    obtain ⟨b, hb, hxb⟩ := mem_thickening_iff.1
+      (hcov ⟨mem_range_self x, mem_ball_zero_iff.2 hlt⟩)
+    have hbT : (⟨b, hb⟩ : Γ) ∈ T := by
+      rw [hTmem]
+      have h1 := norm_le_norm_add_norm_sub (p x) b
+      rw [← dist_eq_norm] at h1
+      change ‖b‖ ≤ r + 1
+      linarith
+    obtain ⟨x', hx'⟩ := hex _ hbT
+    have hxx : x = x' := by
+      by_contra hne
+      have h1 := hsep x x' hne
+      have h2 := (hη0 _ hbT).1.2
+      rw [← hx'] at h2
+      change dist (p x') b < η at h2
+      have h3 := dist_nonneg (x := p x) (y := b)
+      linarith [dist_triangle_right (p x) (p x') b]
+    exact hx ((hsmem x).2 ⟨_, hbT, by rw [hxx, hx']⟩)
 
 /-- Convergence of sums over sets that converge weakly to a separated set `Γ`: the terms decay
 uniformly, and the terms at the points that tend to `γ ∈ Γ` converge. -/
@@ -240,17 +288,10 @@ theorem tendsto_tsum_of_weakConv {J : ℕ → Type} (p : ∀ j, J j → Cn n)
     ⟨hfin.toFinset, fun γ ↦ hfin.mem_toFinset.trans mem_closedBall_zero_iff⟩
   -- the remainder of the limit sum
   have hVtail : ‖∑' γ, V γ - ∑ γ ∈ T, V γ‖ ≤ ε / 4 := by
-    rw [← hVsum.sum_add_tsum_compl (s := T), add_sub_cancel_left,
-      ← ENNReal.ofReal_le_ofReal_iff (by positivity), ofReal_norm]
-    refine (eNorm_tsum_le_tsum_eNorm).trans (le_trans ?_ (hr₀ r hr0 _ hΓrel))
-    refine le_trans (tsum_le_tsum fun γ ↦ ?_)
-      (tsum_comp_le_tsum_of_injective
-        (f := fun γ : ((T : Set Γ)ᶜ : Set Γ) ↦ (γ : Γ)) Subtype.val_injective _)
-    have h1 : r ≤ ‖((γ : Γ) : Cn n)‖ := by
-      have h2 : ¬ ‖((γ : Γ) : Cn n)‖ ≤ r + 1 := fun h ↦ γ.property ((hTmem _).2 h)
-      linarith
-    rw [indicator_of_mem (show (((γ : Γ) : Cn n)) ∈ {u : Cn n | r ≤ ‖u‖} from h1)]
-    exact hVbound _
+    refine norm_tsum_sub_sum_le (by positivity) (hr₀ r hr0 _ hΓrel) hVsum (fun γ hγ ↦ ?_)
+      hVbound
+    have h2 : ¬ ‖(γ : Cn n)‖ ≤ r + 1 := fun h ↦ hγ ((hTmem _).2 h)
+    linarith
   have hsum : Tendsto (fun j ↦ ∑ γ ∈ T, g γ j) atTop (𝓝 (∑ γ ∈ T, V γ)) :=
     tendsto_finsetSum _ fun γ _ ↦ hgV γ
   obtain ⟨η, hη0, hη1, hη3⟩ : ∃ η : ℝ, 0 < η ∧ η ≤ 1 ∧ η ≤ δ / 3 :=
@@ -261,61 +302,17 @@ theorem tendsto_tsum_of_weakConv {J : ℕ → Type} (p : ∀ j, J j → Cn n)
     exact ((hy γ).and (Metric.tendsto_nhds.1 (hyt γ) η hη0)).and (hg γ)
   filter_upwards [hv, hclose, hΓ r η (by linarith) hη0, Metric.tendsto_nhds.1 hsum (ε / 4)
     (by positivity)] with j hvj hj hconv hjsum
-  have hex : ∀ γ ∈ T, ∃ x, p j x = y γ j := fun γ hγ ↦ (hj γ hγ).1.1
-  set s : Finset (J j) := (T.image fun γ ↦ y γ j).preimage (p j) (hp j).injOn with hs
-  have hsmem : ∀ x, x ∈ s ↔ ∃ γ ∈ T, y γ j = p j x := fun x ↦ by
-    rw [hs, Finset.mem_preimage, Finset.mem_image]
-  have hsT : ∑ x ∈ s, v j x = ∑ γ ∈ T, g γ j := by
-    symm
-    refine Finset.sum_bij (fun γ hγ ↦ (hex γ hγ).choose) (fun γ hγ ↦ ?_) (fun a ha b hb hab ↦ ?_)
-      (fun x hx ↦ ?_) (fun γ hγ ↦ ?_)
-    · exact (hsmem _).2 ⟨γ, hγ, (hex γ hγ).choose_spec.symm⟩
-    · have h1 : y a j = y b j := by
-        rw [← (hex a ha).choose_spec, ← (hex b hb).choose_spec, hab]
-      by_contra hne
-      have h2 := hΓsep a a.property b b.property fun h ↦ hne (Subtype.ext h)
-      have h3 := (hj a ha).1.2
-      have h4 := (hj b hb).1.2
-      rw [h1] at h3
-      linarith [dist_triangle_left (a : Cn n) b (y b j)]
-    · obtain ⟨γ, hγ, hγx⟩ := (hsmem x).1 hx
-      exact ⟨γ, hγ, hp j (by rw [(hex γ hγ).choose_spec, hγx])⟩
-    · exact ((hj γ hγ).2 _ (hex γ hγ).choose_spec).symm
-  have hfar : ∀ x ∉ s, r ≤ ‖p j x‖ := by
-    intro x hx
-    by_contra! hlt
-    obtain ⟨b, hb, hxb⟩ := mem_thickening_iff.1
-      (hconv.2 ⟨mem_range_self x, mem_ball_zero_iff.2 hlt⟩)
-    have hbT : (⟨b, hb⟩ : Γ) ∈ T := by
-      rw [hTmem]
-      have h1 := norm_le_norm_add_norm_sub (p j x) b
-      rw [← dist_eq_norm] at h1
-      change ‖b‖ ≤ r + 1
-      linarith
-    obtain ⟨x', hx'⟩ := hex _ hbT
-    have hxx : x = x' := by
-      by_contra hne
-      have h1 := hsep j x x' hne
-      have h2 := (hj _ hbT).1.2
-      rw [← hx'] at h2
-      change dist (p j x') b < η at h2
-      linarith [dist_triangle_right (p j x) (p j x') b]
-    exact hx ((hsmem x).2 ⟨_, hbT, by rw [hxx, hx']⟩)
+  obtain ⟨s, hsT, hfar⟩ := exists_finset_sum_eq (p j) (hp j) (hsep j) hΓsep T hTmem
+    (fun γ ↦ y γ j) (v j) (fun γ ↦ g γ j) hη1 hη3 hj hconv.2
   have hvsum : Summable (v j) := by
     refine Summable.of_eNorm (ne_top_of_le_ne_top (b := (B : ℝ≥0∞)) ENNReal.coe_ne_top ?_)
     refine le_trans (tsum_le_tsum fun x ↦ ?_) (hB _ (hrel j) z)
     rw [← ofReal_norm]
     exact ENNReal.ofReal_le_ofReal (hvj x)
   have hvtail : ‖∑' x, v j x - ∑ x ∈ s, v j x‖ ≤ ε / 4 := by
-    rw [← hvsum.sum_add_tsum_compl (s := s), add_sub_cancel_left,
-      ← ENNReal.ofReal_le_ofReal_iff (by positivity), ofReal_norm]
-    refine (eNorm_tsum_le_tsum_eNorm).trans (le_trans ?_ (hr₀ r hr0 _ (hrel j)))
-    refine le_trans (tsum_le_tsum fun x ↦ ?_)
-      (tsum_comp_le_tsum_of_injective
-        (f := fun x : ((s : Set (J j))ᶜ : Set (J j)) ↦ (x : J j)) Subtype.val_injective _)
-    rw [indicator_of_mem (show p j (x : J j) ∈ {u : Cn n | r ≤ ‖u‖} from hfar _ x.property), hWz,
-      ← ofReal_norm]
-    exact ENNReal.ofReal_le_ofReal (hvj _)
+    refine norm_tsum_sub_sum_le (by positivity) (hr₀ r hr0 _ (hrel j)) hvsum hfar fun x ↦ ?_
+    rw [hWz, ← ofReal_norm]
+    exact ENNReal.ofReal_le_ofReal (hvj x)
   rw [hsT] at hvtail
   rw [dist_eq_norm] at hjsum ⊢
   have h1 := norm_sub_le_norm_sub_add_norm_sub (∑' x, v j x) (∑ γ ∈ T, g γ j) (∑' γ, V γ)
@@ -362,6 +359,17 @@ theorem exists_differentiable_eq_setIntegral {φ : Cn n → ℝ} (hφ : IsWeight
     show -2 * φ z = -φ z + -φ z by ring, Real.exp_add, map_mul, conj_ofReal, ofReal_mul]
   ring
 
+/-- A bound of an integral over a set from a pointwise bound of the weighted integrand. -/
+private theorem norm_setIntegral_mul_le {X : Type*} [MeasurableSpace X] {μ : Measure X}
+    {s : Set X} (hs : MeasurableSet s) {F : X → ℂ} (hF : IntegrableOn F s μ) {c : ℝ} (hc : 0 ≤ c)
+    {G : X → ℝ} (hG : Integrable G μ) (hG0 : ∀ z, 0 ≤ G z) (h : ∀ z ∈ s, ‖F z‖ * c ≤ G z) :
+    ‖∫ z in s, F z ∂μ‖ * c ≤ ∫ z, G z ∂μ :=
+  calc ‖∫ z in s, F z ∂μ‖ * c ≤ (∫ z in s, ‖F z‖ ∂μ) * c :=
+        mul_le_mul_of_nonneg_right (norm_integral_le_integral_norm _) hc
+    _ = ∫ z in s, ‖F z‖ * c ∂μ := (integral_mul_const _ _).symm
+    _ ≤ ∫ z in s, G z ∂μ := setIntegral_mono_on (hF.norm.mul_const _) hG.integrableOn hs h
+    _ ≤ ∫ z, G z ∂μ := setIntegral_le_integral hG (Eventually.of_forall hG0)
+
 /-- Truncated reproducing formula: a function of `A^∞_φ` on a large ball is approximated on the
 ball of half the radius by functions of `A^∞_φ` with a uniformly controlled norm. -/
 theorem exists_truncation (n : ℕ) {m : ℝ} (hm : 0 < m) (M : ℝ) :
@@ -370,7 +378,7 @@ theorem exists_truncation (n : ℕ) {m : ℝ} (hm : 0 < m) (M : ℝ) :
         ‖f z‖ * Real.exp (-φ z) ≤ S) →
       ∃ g : Cn n → ℂ, Differentiable ℂ g ∧ (∀ w, ‖g w‖ * Real.exp (-φ w) ≤ C * S) ∧
         ∀ w : Cn n, ‖w‖ ≤ R / 2 → ‖f w - g w‖ * Real.exp (-φ w) ≤ C * S * Real.exp (-c * R) := by
-  obtain ⟨c₁, C₁, hc₁, hC₁, h1⟩ := exists_norm_normKernel_le n hm M
+  obtain ⟨c₁, C₁, hc₁, hC₁, h1⟩ := exists_normKernel_bounds n hm M
   obtain ⟨c₂, C₂, hc₂, hC₂, h2⟩ := exists_approx_reproducing n hm M
   set I₁ : ℝ := ∫ z : Cn n, Real.exp (-c₁ * ‖z‖) with hI₁
   set I₂ : ℝ := ∫ z : Cn n, Real.exp (-(c₁ / 2) * ‖z‖) with hI₂
@@ -396,7 +404,7 @@ theorem exists_truncation (n : ℕ) {m : ℝ} (hm : 0 < m) (M : ℝ) :
         show -φ z - φ w = -φ z + -φ w by ring, Real.exp_add, Real.exp_add]
       ring
     rw [e]
-    exact mul_le_mul (hS z hz) (h1 φ hφ z w) (norm_nonneg _) hS0
+    exact mul_le_mul (hS z hz) ((h1 φ hφ).2 z w) (norm_nonneg _) hS0
   have hFint : ∀ w, IntegrableOn (F w) (ball (0 : Cn n) R) := by
     intro w
     refine Integrable.mono' (g := fun z ↦ S * (C₁ * Real.exp (-c₁ * ‖z - w‖)) * Real.exp (φ w))
@@ -410,15 +418,9 @@ theorem exists_truncation (n : ℕ) {m : ℝ} (hm : 0 < m) (M : ℝ) :
   -- bound of the integrals over parts of the ball
   have hsetb : ∀ w (s : Set (Cn n)), MeasurableSet s → s ⊆ ball 0 R → ∀ G : Cn n → ℝ,
       Integrable G → (∀ z, 0 ≤ G z) → (∀ z ∈ s, ‖F w z‖ * Real.exp (-φ w) ≤ G z) →
-        ‖∫ z in s, F w z‖ * Real.exp (-φ w) ≤ ∫ z, G z := by
-    intro w s hs hsR G hG hG0 hle
-    have hFs : IntegrableOn (F w) s := (hFint w).mono_set hsR
-    calc ‖∫ z in s, F w z‖ * Real.exp (-φ w)
-        ≤ (∫ z in s, ‖F w z‖) * Real.exp (-φ w) :=
-          mul_le_mul_of_nonneg_right (norm_integral_le_integral_norm _) (Real.exp_pos _).le
-      _ = ∫ z in s, ‖F w z‖ * Real.exp (-φ w) := (integral_mul_const _ _).symm
-      _ ≤ ∫ z in s, G z := setIntegral_mono_on (hFs.norm.mul_const _) hG.integrableOn hs hle
-      _ ≤ ∫ z, G z := setIntegral_le_integral hG (Eventually.of_forall hG0)
+        ‖∫ z in s, F w z‖ * Real.exp (-φ w) ≤ ∫ z, G z :=
+    fun w s hs hsR G hG hG0 hle ↦
+      norm_setIntegral_mul_le hs ((hFint w).mono_set hsR) (Real.exp_pos _).le hG hG0 hle
   refine ⟨g, hg, fun w ↦ ?_, fun w hw ↦ ?_⟩
   · rw [hgf]
     have h := hsetb w _ measurableSet_ball subset_rfl

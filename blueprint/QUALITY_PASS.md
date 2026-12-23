@@ -30,4 +30,6 @@ Statements that changed after the review of the scaffold (`scripts/check_stateme
 * Whether hypotheses of auxiliary lemmas can be weakened, beyond what `#lint` finds, was not tested.
 * Duplicates that remain: `exists_schur_bound` (`Dual`, private) is a case of `exists_tsum_sub_bounds` (`Frame/Series`); `lpNorm_two_coe` (`Dual`, private) of `lpNorm_eq_enorm` (`Local`); `countable_of_encard_inter_ball_le` (`Local`)
   follows from `IsRelSep.countable`; `norm_normKernel_translate` (`Kernel`) from `normKernel_comp_add` (`WeakLimits/Tools`).
+* `exists_subseq_weakConv` (`Abstract/WeakSets`), the compactness of weak convergence of sets, is close to `TauCeti.exists_strictMono_isKuratowskiLimit`. We use the definition of the paper, and that Tau Ceti module is not compiled in
+  our package store; the relation between the two notions was not formalized.
 * The names `IsWeight_translate`, `IsWeight_const_mul`, `IsWeight_mono` do not follow the Mathlib style; they were frozen with the statements.

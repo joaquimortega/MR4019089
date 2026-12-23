@@ -1,0 +1,40 @@
+Resolving dependencies
+Building SDChallenge
+⚠ [18399/18401] Replayed SDChallenge
+warning: SDChallenge.lean:298:8: declaration uses `sorry`
+warning: SDChallenge.lean:305:8: declaration uses `sorry`
+warning: SDChallenge.lean:311:8: declaration uses `sorry`
+warning: SDChallenge.lean:316:8: declaration uses `sorry`
+warning: SDChallenge.lean:322:8: declaration uses `sorry`
+warning: SDChallenge.lean:328:8: declaration uses `sorry`
+warning: SDChallenge.lean:334:8: declaration uses `sorry`
+warning: SDChallenge.lean:340:8: declaration uses `sorry`
+warning: SDChallenge.lean:351:8: declaration uses `sorry`
+warning: SDChallenge.lean:363:8: declaration uses `sorry`
+warning: SDChallenge.lean:371:8: declaration uses `sorry`
+warning: SDChallenge.lean:377:8: declaration uses `sorry`
+warning: SDChallenge.lean:382:8: declaration uses `sorry`
+warning: SDChallenge.lean:389:8: declaration uses `sorry`
+warning: SDChallenge.lean:400:8: declaration uses `sorry`
+warning: SDChallenge.lean:408:8: declaration uses `sorry`
+warning: SDChallenge.lean:417:8: declaration uses `sorry`
+warning: SDChallenge.lean:422:8: declaration uses `sorry`
+warning: SDChallenge.lean:428:8: declaration uses `sorry`
+warning: SDChallenge.lean:437:8: declaration uses `sorry`
+warning: SDChallenge.lean:451:8: declaration uses `sorry`
+warning: SDChallenge.lean:463:8: declaration uses `sorry`
+warning: SDChallenge.lean:470:8: declaration uses `sorry`
+warning: SDChallenge.lean:476:8: declaration uses `sorry`
+warning: SDChallenge.lean:493:8: declaration uses `sorry`
+warning: SDChallenge.lean:509:8: declaration uses `sorry`
+warning: SDChallenge.lean:518:8: declaration uses `sorry`
+warning: SDChallenge.lean:525:8: declaration uses `sorry`
+warning: SDChallenge.lean:535:8: declaration uses `sorry`
+Build completed successfully (18401 jobs).
+Exporting #[Quot, Quot.mk, Quot.lift, Quot.ind, SD.Paper.theorem_1_1, SD.Paper.theorem_1_1_density, SD.Paper.theorem_1_2_a, SD.Paper.theorem_1_2_b, SD.Paper.corollary_1_3, SD.Paper.theorem_1_4_a, SD.Paper.theorem_1_4_b, SD.Paper.theorem_1_4_homogeneous, SD.Paper.theorem_1_4_printed_false, SD.Paper.kernel_bounds, SD.Paper.theorem_2_1, SD.Paper.corollary_2_3, SD.Paper.lemma_2_4, SD.Paper.proposition_2_6, SD.Paper.lemma_3_1, SD.Paper.corollary_3_2, SD.Paper.corollary_3_3, SD.Paper.theorem_3_4, SD.Paper.lemma_3_5, SD.Paper.proposition_4_1, SD.Paper.proposition_4_2, SD.Paper.proposition_5_1_5_2, SD.Paper.theorem_5_3, SD.Paper.lemma_5_4, SD.Paper.theorem_7_1, SD.Paper.lemma_7_4, SD.Paper.theorem_7_5, SD.Paper.theorem_7_6, SD.Paper.proposition_7_7, propext, Quot.sound, Classical.choice, Nat.add, Nat.sub, Nat.mul, Nat.pow, Nat.gcd, Nat.div, Nat.mod, Nat.beq, Nat.ble, Nat.land, Nat.lor, Nat.xor, Nat.shiftLeft, Nat.shiftRight, String.ofList, Char.ofNat, List, eagerReduce, Nat, String, String.mk, Char, optParam, autoParam, semiOutParam, outParam] from SDChallenge
+Building SDSolution
+Build completed successfully (20333 jobs).
+Exporting #[Quot, Quot.mk, Quot.lift, Quot.ind, SD.Paper.theorem_1_1, SD.Paper.theorem_1_1_density, SD.Paper.theorem_1_2_a, SD.Paper.theorem_1_2_b, SD.Paper.corollary_1_3, SD.Paper.theorem_1_4_a, SD.Paper.theorem_1_4_b, SD.Paper.theorem_1_4_homogeneous, SD.Paper.theorem_1_4_printed_false, SD.Paper.kernel_bounds, SD.Paper.theorem_2_1, SD.Paper.corollary_2_3, SD.Paper.lemma_2_4, SD.Paper.proposition_2_6, SD.Paper.lemma_3_1, SD.Paper.corollary_3_2, SD.Paper.corollary_3_3, SD.Paper.theorem_3_4, SD.Paper.lemma_3_5, SD.Paper.proposition_4_1, SD.Paper.proposition_4_2, SD.Paper.proposition_5_1_5_2, SD.Paper.theorem_5_3, SD.Paper.lemma_5_4, SD.Paper.theorem_7_1, SD.Paper.lemma_7_4, SD.Paper.theorem_7_5, SD.Paper.theorem_7_6, SD.Paper.proposition_7_7, propext, Quot.sound, Classical.choice, Nat.add, Nat.sub, Nat.mul, Nat.pow, Nat.gcd, Nat.div, Nat.mod, Nat.beq, Nat.ble, Nat.land, Nat.lor, Nat.xor, Nat.shiftLeft, Nat.shiftRight, String.ofList, Char.ofNat, List, eagerReduce, Nat, String, String.mk, Char, optParam, autoParam, semiOutParam, outParam] from SDSolution
+Running Lean default kernel on solution
+Lean default kernel accepts the solution
+Your solution is okay!

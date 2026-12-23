@@ -45,7 +45,9 @@ A corrected version of the paper, with the same numbering, is [`fixed/strict_den
 
 ## Status
 
-**In progress**: the statements are fixed and reviewed; some proofs are still missing.
+**No `sorry`, and no hypotheses from the literature.** The main theorems depend only on `propext`, `Classical.choice` and `Quot.sound`. The 29 theorems of `StrictDensity/Main.lean` are accepted by
+[comparator](https://github.com/leanprover/comparator) against the self-contained file [`SDChallenge.lean`](SDChallenge.lean), which imports only Mathlib (see [`comparator/README.md`](comparator/README.md)). About 17,800 lines of Lean in 38 files, and 5,000 lines vendored from
+the formalization of MR2217685; no linter warnings and `#lint` finds nothing ([`blueprint/QUALITY_PASS.md`](blueprint/QUALITY_PASS.md)).
 
 ## Building
 
@@ -64,7 +66,7 @@ lake build StrictDensity   # the Tau Ceti modules used are compiled on the first
 | `StrictDensity/Fock/` | the weighted spaces `A^p_φ` |
 | `FockHypersurfaces/` | Hörmander's theorem and weights, from the formalization of MR2217685 ([`VENDORED.md`](VENDORED.md)) |
 | `SDChallenge.lean`, `SDSolution.lean`, `comparator/` | self-contained statements of the main results and the comparator check |
-| `blueprint/` | module table and one proof document per module |
+| `blueprint/` | module table, proof documents, quality pass |
 | `reviews/` | independent reviews: statements and proof documents (rv1, rv2), corrected paper (rv3), final statements (rv4) |
 | `NOTEBOOK.md` | errors, gaps, clarifications and simplifications found in the paper |
 | `fixed/` | the corrected paper (the TeX and the red-marked version are kept locally) |

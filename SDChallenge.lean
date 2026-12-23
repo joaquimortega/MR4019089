@@ -302,23 +302,23 @@ theorem theorem_1_1 (hφ : IsWeight m M φ) {ε : ℝ} (hε : 0 < ε) (hε1 : ε
   sorry
 
 /-- **Theorem 1.1**, formula (7). -/
-theorem theorem_1_1_density [NeZero n] (hφ : IsWeight m M φ) :
+theorem theorem_1_1_density (hφ : IsWeight m M φ) :
     ⨅ (Λ : Set (Cn n)) (_ : IsSamplingSeq φ 2 Λ), upperDensity φ Λ = 1 ∧
       ⨆ (Λ : Set (Cn n)) (_ : IsInterpolatingSeq φ 2 Λ), lowerDensity φ Λ = 1 := by
   sorry
 
-/-- **Theorem 1.2 (a).** -/
+/-- **Theorem 1.2 (a)**, for `n ≥ 1`. -/
 theorem theorem_1_2_a [NeZero n] (hφ : IsWeight m M φ) {p : ℝ≥0∞} (hp : 1 ≤ p)
     (h : IsSamplingSeq φ p Λ) : 1 < lowerDensity φ Λ := by
   sorry
 
-/-- **Theorem 1.2 (b).** -/
+/-- **Theorem 1.2 (b)**, for `n ≥ 1`. -/
 theorem theorem_1_2_b [NeZero n] (hφ : IsWeight m M φ) {p : ℝ≥0∞} (hp : 1 ≤ p)
     (h : IsInterpolatingSeq φ p Λ) : upperDensity φ Λ < 1 := by
   sorry
 
-/-- **Corollary 1.3**: no set is both sampling and interpolating, and no multiples of reproducing
-kernels form a Riesz basis. -/
+/-- **Corollary 1.3**, for `n ≥ 1`: no set is both sampling and interpolating, and no multiples of
+reproducing kernels form a Riesz basis. -/
 theorem corollary_1_3 [NeZero n] (hφ : IsWeight m M φ) (Λ : Set (Cn n)) :
     ¬ (IsSamplingSeq φ 2 Λ ∧ IsInterpolatingSeq φ 2 Λ) ∧
       ∀ a : Λ → ℂ, ¬ IsRieszBasisOfKernels φ Λ a := by
@@ -368,7 +368,7 @@ theorem kernel_bounds (n : ℕ) {m : ℝ} (hm : 0 < m) (M : ℝ) :
   sorry
 
 /-- **Theorem 2.1.** -/
-theorem theorem_2_1 [NeZero n] (hφ : IsWeight m M φ) :
+theorem theorem_2_1 (hφ : IsWeight m M φ) :
     (IsSamplingSeq φ 2 Λ → 1 ≤ lowerDensity φ Λ) ∧
       (IsInterpolatingSeq φ 2 Λ → upperDensity φ Λ ≤ 1) := by
   sorry

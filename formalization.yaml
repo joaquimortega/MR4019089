@@ -1,0 +1,305 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+# formalization.yaml (v0.4): repo-root metadata for this formalization project.
+
+version: "v0.4"
+
+project:
+  name: "Strict density inequalities for sampling and interpolation in weighted spaces of holomorphic functions (Gröchenig–Haimi–Ortega-Cerdà–Romero 2019)"
+  description: >-
+    A Lean 4 / Mathlib formalization of K. Gröchenig, A. Haimi, J. Ortega-Cerdà, J. L. Romero, "Strict density
+    inequalities for sampling and interpolation in weighted spaces of holomorphic functions", J. Funct. Anal. 277 (2019),
+    108282 (MR4019089).
+
+    Setting. φ is a weight on ℂⁿ with m ω ≤ √-1∂∂̄φ ≤ M ω, and A^p_φ is the space of entire functions with
+    f e^{-φ} in L^p, 1 ≤ p ≤ ∞. The densities D^±_φ(Λ) compare the number of points of Λ in large balls with
+    the integral of K_φ(z,z)e^{-2φ(z)}.
+
+    Main results formalized: Theorem 1.2 (a sampling set has D⁻ > 1 and an interpolating set D⁺ < 1, strictly) and
+    Corollary 1.3 (no set is both; no Riesz bases of reproducing kernels); Theorem 1.1 (these inequalities are sharp);
+    Theorem 1.4 (stability under Lipschitz deformations) with a corrected hypothesis, and a proof that it is false
+    as printed; the characterization of sampling sets by uniqueness sets for weak limits (Theorem 5.3); the
+    independence of p (Theorem 3.4); and the abstract theory of Section 7: Wiener's lemma on subspaces, sampling
+    and interpolation in localizable reproducing kernel Hilbert spaces, Fekete sets.
+
+    Techniques. The bounds of the reproducing kernel, on and off the diagonal, follow from Hörmander's L² theorem on ℂⁿ
+    and a localized form of it, taken from the formalization of MR2217685. Sjöstrand's form of Wiener's lemma is
+    proved with commutators of the matrix with wide cut-off windows and a Neumann series, for matrices with an envelope in the amalgam space
+    W(L^∞,L¹). The dual frame is localized because the inverse of a Gram matrix is an average of resolvents over the
+    roots of unity. The density theorem compares a trace with a number of points by the localization of
+    the dual system, without spectral estimates of concentration operators. Weak limits of sets and
+    weights are obtained from a gauge of size |z|² log|z|, built by adding local solutions at dyadic scales. The strict
+    inequalities are proved by deforming the weight instead of the set, as the proof in the paper is valid only for
+    special weights: then points can be removed from a sampling set, or added to an interpolating set, along a
+    relatively dense set.
+
+    The formalization was directed by an author of the paper (J. Ortega-Cerdà). NOTEBOOK.md records the corrections; a
+    corrected version of the paper is fixed/strict_density_fixed.pdf.
+  authors:
+    - "Claude Opus 5.6 and Claude Sonnet 5.6 (Anthropic), multi-agent run in Claude Code"
+    - "Joaquim Ortega-Cerdà (direction)"
+  responsible_maintainers:
+    - "Joaquim Ortega-Cerdà"
+  license: "Apache-2.0"
+
+repository:
+  role: "substantive-development"
+
+sources:
+  - title: "Strict density inequalities for sampling and interpolation in weighted spaces of holomorphic functions"
+    authors: ["Karlheinz Gröchenig", "Antti Haimi", "Joaquim Ortega-Cerdà", "José Luis Romero"]
+    id: "J. Funct. Anal. 277 (2019), 108282; MR4019089; doi:10.1016/j.jfa.2019.108282; arXiv:1808.02703"
+    type: "article"
+    location: "Sections 1–7"
+    relationship: "formalizes"
+    note: >-
+      The printed version is authoritative. Theorem 1.4 and Lemma 6.1 are false as printed; Theorem 1.2 is
+      correct with a different proof. See NOTEBOOK.md.
+    author_endorsement: "participated"
+
+related_formalizations:
+  - id: "https://github.com/TauCetiProject/TauCeti"
+    relationship: "builds-on"
+    note: "Lake dependency (commit b1f62893), through AnalysisToolkit."
+  - id: "https://github.com/joaquimortega/MR2217685"
+    relationship: "builds-on"
+    note: "Files on weights and Hörmander's theorem are vendored in FockHypersurfaces/ (VENDORED.md)."
+
+classification:
+  arxiv: ["math.CV", "math.FA"]
+  msc2020: ["32A15", "32A36", "32A50", "32A60", "42C15"]
+
+status:
+  scope: >-
+    All the numbered results of the paper except Lemma 6.1 (false; the corrected form is not needed), without
+    literature hypotheses: the results that the paper quotes and uses are proved. Lemma 2.4 is stated for
+    θ = √-1∂∂̄φ only. Size: about 17,800 lines of Lean in 38 files, and the vendored files.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Classical.choice", "Quot.sound"]
+  main_results:
+    - declaration: "SD.Paper.theorem_1_1"
+      file: "StrictDensity/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "SD.Paper.theorem_1_1_density"
+      file: "StrictDensity/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "SD.Paper.theorem_1_2_a"
+      file: "StrictDensity/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "SD.Paper.theorem_1_2_b"
+      file: "StrictDensity/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "SD.Paper.corollary_1_3"
+      file: "StrictDensity/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "SD.Paper.theorem_1_4_a"
+      file: "StrictDensity/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "SD.Paper.theorem_1_4_b"
+      file: "StrictDensity/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "SD.Paper.theorem_1_4_homogeneous"
+      file: "StrictDensity/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "SD.Paper.theorem_1_4_printed_false"
+      file: "StrictDensity/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "SD.Paper.kernel_bounds"
+      file: "StrictDensity/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "SD.Paper.theorem_2_1"
+      file: "StrictDensity/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "SD.Paper.corollary_2_3"
+      file: "StrictDensity/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "SD.Paper.lemma_2_4"
+      file: "StrictDensity/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "SD.Paper.proposition_2_6"
+      file: "StrictDensity/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "SD.Paper.lemma_3_1"
+      file: "StrictDensity/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "SD.Paper.corollary_3_2"
+      file: "StrictDensity/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "SD.Paper.corollary_3_3"
+      file: "StrictDensity/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "SD.Paper.theorem_3_4"
+      file: "StrictDensity/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "SD.Paper.lemma_3_5"
+      file: "StrictDensity/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "SD.Paper.proposition_4_1"
+      file: "StrictDensity/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "SD.Paper.proposition_4_2"
+      file: "StrictDensity/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "SD.Paper.proposition_5_1_5_2"
+      file: "StrictDensity/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "SD.Paper.theorem_5_3"
+      file: "StrictDensity/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "SD.Paper.lemma_5_4"
+      file: "StrictDensity/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "SD.Paper.theorem_7_1"
+      file: "StrictDensity/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "SD.Paper.lemma_7_4"
+      file: "StrictDensity/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "SD.Paper.theorem_7_5"
+      file: "StrictDensity/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "SD.Paper.theorem_7_6"
+      file: "StrictDensity/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "SD.Paper.proposition_7_7"
+      file: "StrictDensity/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["claude-opus-5-6"]
+      framework: "Claude Code"
+      tool_setup: >-
+        One coordinator session: design, definitions, statements, a proof document per module, merging, notebook,
+        corrected paper. Independent referee agents: statements and proof documents (rv1, rv2), corrected paper (rv3), final statements (rv4).
+        A script checked at every merge that no frozen statement changed.
+      cost:
+        wall_time: "about 4.5 hours"
+        spend_usd: "subscription-based usage"
+        hardware: "API-only; Lean builds on one Linux workstation"
+      prompting_notes: >-
+        Guides for implementers and reviewers (blueprint/GUIDE_*.md); statements frozen after review.
+    - method: "agent"
+      models: ["claude-sonnet-5-6"]
+      framework: "Claude Code"
+      tool_setup: >-
+        Implementers, each in its own git worktree with a memory-capped build wrapper: proofs of the reviewed
+        scaffold from the module documents; quality pass (blueprint/QUALITY_PASS*.md).
+      cost:
+        wall_time: "included above"
+        spend_usd: "subscription-based usage"
+        hardware: "API-only"
+  spend_usd: "subscription-based usage"
+
+fidelity:
+  divergences: >-
+    The bounds on √-1∂∂̄φ are in the sense of distributions, by the Levi form, and hold in ℂⁿ in all
+    statements. Densities have values in [0,∞]. Theorem 1.4 has the additional hypothesis IsCompatibleDeformation
+    (N-01). Theorem 1.1 has ε < 1 (N-08). Theorem 3.4 (a) for p = ∞ and the converse part of Theorem 5.3 for p < ∞
+    assume that Λ is relatively separated (N-05). Formula (15), false for exponents below 1, is replaced by the
+    equicontinuity of |f|e^{-φ} (N-06). Proposition 7.7 uses the frame of reproducing kernels on a fine net (N-04).
+
+review:
+  status: "agent-reviewed"
+  reviewers:
+    - "Independent Claude Opus 5.6 referee agents (reviews/)"
+    - "Joaquim Ortega-Cerdà (author of the source; direction)"
+  notes: >-
+    The definitions, all statements and the proof documents were reviewed before implementation; the corrected paper was
+    refereed. The main statements are checked by lake comparator against the self-contained SDChallenge.lean.
+
+alignment:
+  namespace: "SD.Paper"
+  note: "Statements: StrictDensity/Main.lean; definitions: StrictDensity/Defs.lean. Correspondence with the paper: README.md."
+
+acknowledgements: >-
+  Mathlib; Tau Ceti (TauCetiProject); leanprover/comparator; the formalization.yaml schema of the
+  mathlib-initiative.

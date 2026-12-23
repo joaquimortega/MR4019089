@@ -8,6 +8,7 @@ module
 public import StrictDensity.Fock.Deformation
 public import StrictDensity.Fock.Strict
 public import StrictDensity.Fock.Sharp
+public import StrictDensity.Fock.Counterexample
 
 /-!
 # The theorems of the paper
@@ -87,6 +88,19 @@ theorem theorem_1_4_homogeneous (hφ : IsWeight m M φ)
       (isCompatibleDeformation_dilation hφ hom ht Λ),
     eventually_isInterpolatingSeq_deformation hφ hp (isLipschitzDeformation_dilation ht Λ)
       (isCompatibleDeformation_dilation hφ hom ht Λ)⟩
+
+/-- **Theorem 1.4 as printed is false**, in both parts, already for dilations of the plane: the
+hypothesis `IsCompatibleDeformation` cannot be omitted. -/
+theorem theorem_1_4_printed_false :
+    ∃ φ : Cn 1 → ℝ, IsWeight 1 4 φ ∧
+      (∃ Λ : Set (Cn 1), IsSamplingSeq φ 2 Λ ∧
+        IsLipschitzDeformation (fun (j : ℕ) z ↦ ((1 + 1 / (j + 1 : ℝ) : ℝ) : ℂ) • z) Λ ∧
+        ∀ j : ℕ, ¬ IsSamplingSeq φ 2 ((fun z ↦ ((1 + 1 / (j + 1 : ℝ) : ℝ) : ℂ) • z) '' Λ)) ∧
+      ∃ Λ : Set (Cn 1), IsInterpolatingSeq φ 2 Λ ∧
+        IsLipschitzDeformation (fun (j : ℕ) z ↦ ((1 + 1 / (j + 1 : ℝ) : ℝ) : ℂ) • z) Λ ∧
+        ∀ᶠ j : ℕ in atTop,
+          ¬ IsInterpolatingSeq φ 2 ((fun z ↦ ((1 + 1 / (j + 1 : ℝ) : ℝ) : ℂ) • z) '' Λ) :=
+  exists_weight_not_stable
 
 /-- Existence and uniqueness of the reproducing kernel, and its bounds (10) and (11). -/
 theorem kernel_bounds (n : ℕ) {m : ℝ} (hm : 0 < m) (M : ℝ) :

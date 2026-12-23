@@ -8,7 +8,7 @@ while formalizing it. Pages and numbers are those of the printed article. **E** 
 
 All corrections are in `fixed/strict_density_fixed.pdf`, with the numbering of the printed article.
 
-*Status: the formalization is in progress; the Lean statements are written and the proofs are being filled in. This line is replaced when everything is checked.*
+All the results named below as formalized are proved in Lean without `sorry` and without hypotheses from the literature; the statements are in `StrictDensity/Main.lean` (namespace `SD.Paper`).
 
 **Main results.** Theorems 1.2, 7.1, 7.5 and 7.6 stand. Theorem 1.1 stands for `0 < ε < 1` (N-08). Theorem 3.4(a) for `p = ∞`, and the converse part of Theorem 5.3 for `p < ∞`, need `Λ` relatively separated (N-05). Theorem 1.4 is false as printed (N-01); it holds under an extra compatibility between the deformation and the weight. Theorem 1.2 is true, but its proof uses Theorem 1.4 and Lemma 6.1, which is false too (N-02); it needs a different proof (N-03).
 
@@ -38,6 +38,8 @@ Put `a_j = 1 + 1/j`; `a_jΛ → Λ` Lipschitz-wise.
 `#(a_jΛ ∩ B_r(z)) / ∫_{B_r(z)}K_φe^{-2φ} ≤ (D⁺_φ(Λ)+o(1)) · 2(r/a_j)² / (8r²) · (1+o(1))`, so `D⁻_φ(a_jΛ) ≤ D⁺_φ(Λ)/(4a_j²) < 1`. By Theorem 2.1 **no** `a_jΛ` is a sampling set.
 
 (b) By Theorem 1.1 there is an interpolating set `Λ` with `D⁻_φ(Λ) > 1/2`. The same with `k` odd, where a dense part of `Λ` moves to a strip with density `1`, gives `D⁺_φ(a_jΛ) ≥ 4D⁻_φ(Λ)/a_j² > 1` for `j ≥ 3`: no such `a_jΛ` is interpolating.
+
+Both parts are proved in Lean, with a smoothed `F''`: `theorem_1_4_printed_false`.
 
 **Correction.** Assume in addition that the weight does not change along the deformation (`SD.IsCompatibleDeformation`): for all `R, ε > 0` and all large `j`, for every `a ∈ Λ` there is an entire `H` with `|φ(z + τ_j(a)) - φ(z + a) - Re H(z)| ≤ ε` for `|z| ≤ R`. With it the proof of the paper works. The condition holds if `sup_a |τ_j(a) - a| → 0`, if `∂∂̄φ` is constant, and for 2-homogeneous `φ` and dilations (`theorem_1_4_homogeneous`), which includes the weights of Lindholm.
 
@@ -85,4 +87,4 @@ In weak limits of relatively separated sets different points may converge to the
 
 ## N-11 (S, C). Differences between the Lean proofs and the paper
 In Lean a weight satisfies both bounds of (1) everywhere. Lemma 3.1 and Corollaries 3.2 and 3.3 are printed for weights with only the upper bound (in 3.1 and 3.2 only near the points); they are used only for weights with (1).
-Results that the paper quotes are proved: Sjöstrand's form of Wiener's lemma, the localization of the dual frame, the density theorem of [12], the bounds (10), (11) of the kernel, and the growth estimate of [5]. The last one is obtained by adding local solutions at dyadic scales, without an integral formula. The kernels of a convergent sequence of weights are compared with an approximate reproducing formula instead of an extremal problem.
+Results that the paper quotes are proved: Sjöstrand's form of Wiener's lemma, the localization of the dual frame, the density theorem of [12], the bounds (10), (11) of the kernel, and the growth estimate of [5]. The last one is obtained by adding local solutions at dyadic scales, without an integral formula. The density theorem is proved by comparing a trace with a number of points through the localization of the dual system, without spectral estimates of concentration operators. The kernels of a convergent sequence of weights are compared with an approximate reproducing formula instead of an extremal problem.

@@ -17,6 +17,7 @@ Page and theorem numbers are those of the journal. The formalization was directe
 | **Theorem 1.2**: strict inequalities, `D⁻ > 1` for sampling and `D⁺ < 1` for interpolation | `theorem_1_2_a`, `theorem_1_2_b` |
 | Corollary 1.3: no set is both; no Riesz bases of reproducing kernels | `corollary_1_3` |
 | **Theorem 1.4**, corrected: stability under Lipschitz deformations | `theorem_1_4_a`, `theorem_1_4_b`, `theorem_1_4_homogeneous` |
+| Theorem 1.4 is false as printed | `theorem_1_4_printed_false` |
 | Formulas (10), (11); Theorem 2.1, Corollary 2.3 | `kernel_bounds`, `theorem_2_1`, `corollary_2_3` |
 | Lemma 2.4, Proposition 2.6 | `lemma_2_4`, `proposition_2_6` |
 | Lemma 3.1, Corollaries 3.2 and 3.3, **Theorem 3.4**, Lemma 3.5 | `lemma_3_1`, `corollary_3_2`, `corollary_3_3`, `theorem_3_4`, `lemma_3_5` |

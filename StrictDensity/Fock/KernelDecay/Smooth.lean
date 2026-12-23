@@ -7,6 +7,7 @@ module
 
 public import StrictDensity.Fock.Kernel
 public import FockHypersurfaces.Twisted
+public import TauCeti.MeasureTheory.Measure.Haar.NormedSpace
 
 /-!
 # Size of the reproducing kernel for smooth weights
@@ -79,28 +80,34 @@ theorem exists_submean_sq (n : ℕ) (M : ℝ) {r : ℝ} (hr : 0 < r) :
 
 variable {m M : ℝ} {φ : Cn n → ℝ}
 
+/-- `K(·, w)` belongs to `A²_φ`. -/
 theorem memFock_fockKernel (hφ : IsWeight m M φ) (w : Cn n) :
     MemFock φ 2 fun z ↦ fockKernel φ z w :=
   (isReproducingKernel_fockKernel hφ).memFock w
 
+/-- `|K(·, w)|² e^{-2φ}` is integrable. -/
 theorem integrable_sq_fockKernel (hφ : IsWeight m M φ) (w : Cn n) :
     Integrable fun z ↦ ‖fockKernel φ z w‖ ^ 2 * Real.exp (-2 * φ z) :=
   ((memFock_two_iff hφ.continuous).1 (memFock_fockKernel hφ w)).2
 
+/-- The diagonal value `K(w, w)` is the squared norm of `K(·, w)`. -/
 theorem re_fockKernel_self (hφ : IsWeight m M φ) (w : Cn n) :
     (fockKernel φ w w).re = ∫ z, ‖fockKernel φ z w‖ ^ 2 * Real.exp (-2 * φ z) := by
   rw [fockKernel_self hφ, ofReal_re]
 
+/-- The diagonal of the kernel is nonnegative. -/
 theorem re_fockKernel_self_nonneg (hφ : IsWeight m M φ) (w : Cn n) :
     0 ≤ (fockKernel φ w w).re := by
   rw [re_fockKernel_self hφ]
   exact integral_nonneg fun z ↦ by positivity
 
+/-- The diagonal of the kernel is real and nonnegative. -/
 theorem norm_fockKernel_self (hφ : IsWeight m M φ) (w : Cn n) :
     ‖fockKernel φ w w‖ = (fockKernel φ w w).re := by
   conv_lhs => rw [fockKernel_self hφ]
   rw [Complex.norm_of_nonneg (integral_nonneg fun z ↦ by positivity), ← re_fockKernel_self hφ]
 
+/-- The Cauchy–Schwarz inequality for the kernel. -/
 theorem sq_norm_fockKernel_le (hφ : IsWeight m M φ) (z w : Cn n) :
     ‖fockKernel φ z w‖ ^ 2 ≤ (fockKernel φ z z).re * (fockKernel φ w w).re := by
   rw [re_fockKernel_self hφ w]
@@ -132,6 +139,53 @@ theorem exists_diagonal_le (n : ℕ) (m M : ℝ) :
   calc N * (N * Real.exp (-φ w) ^ 2) = (N * Real.exp (-φ w)) ^ 2 := by ring
     _ ≤ C * N := h3
     _ = N * C := mul_comm _ _
+
+/-! ### Products and differences in `L²(e^{-2φ})` -/
+
+/-- If `f` and `g` are square integrable for `e^{-2φ}`, then `f ḡ e^{-2φ}` is integrable. -/
+theorem integrable_mul_conj_mul_exp {φ : Cn n → ℝ} (hφ : Continuous φ) {f g : Cn n → ℂ}
+    (hf : Continuous f) (hg : Continuous g)
+    (hfi : Integrable fun z ↦ ‖f z‖ ^ 2 * Real.exp (-2 * φ z))
+    (hgi : Integrable fun z ↦ ‖g z‖ ^ 2 * Real.exp (-2 * φ z)) :
+    Integrable fun z ↦ f z * conj (g z) * (Real.exp (-2 * φ z) : ℂ) := by
+  have hec : Continuous fun z ↦ Real.exp (-2 * φ z) :=
+    Real.continuous_exp.comp (continuous_const.mul hφ)
+  refine (hfi.add hgi).mono' (((hf.mul (continuous_conj.comp hg)).mul
+    (continuous_ofReal.comp hec)).aestronglyMeasurable) (.of_forall fun z ↦ ?_)
+  rw [norm_mul_ofReal_exp, norm_mul, Complex.norm_conj]
+  simp only [Pi.add_apply]
+  rw [← add_mul]
+  refine mul_le_mul_of_nonneg_right ?_ (Real.exp_nonneg _)
+  nlinarith [sq_nonneg (‖f z‖ - ‖g z‖), norm_nonneg (f z), norm_nonneg (g z)]
+
+/-- The squared norm of `f - g` in `L²(e^{-2φ})` is at most twice the sum of those of `f`
+and `g`. -/
+theorem integrable_and_integral_sq_norm_sub_le {φ : Cn n → ℝ} (hφ : Continuous φ)
+    {f g : Cn n → ℂ} (hf : Continuous f) (hg : Continuous g)
+    (hfi : Integrable fun z ↦ ‖f z‖ ^ 2 * Real.exp (-2 * φ z))
+    (hgi : Integrable fun z ↦ ‖g z‖ ^ 2 * Real.exp (-2 * φ z)) :
+    (Integrable fun z ↦ ‖(f - g) z‖ ^ 2 * Real.exp (-2 * φ z)) ∧
+      ∫ z, ‖(f - g) z‖ ^ 2 * Real.exp (-2 * φ z) ≤
+        2 * (∫ z, ‖f z‖ ^ 2 * Real.exp (-2 * φ z)) +
+          2 * ∫ z, ‖g z‖ ^ 2 * Real.exp (-2 * φ z) := by
+  have hsum : ∀ z, ‖(f - g) z‖ ^ 2 * Real.exp (-2 * φ z)
+      ≤ 2 * (‖f z‖ ^ 2 * Real.exp (-2 * φ z)) + 2 * (‖g z‖ ^ 2 * Real.exp (-2 * φ z)) :=
+    fun z ↦ by
+      have h1 : ‖(f - g) z‖ ^ 2 ≤ 2 * ‖f z‖ ^ 2 + 2 * ‖g z‖ ^ 2 := by
+        have h2 := pow_le_pow_left₀ (norm_nonneg _) (norm_sub_le (f z) (g z)) 2
+        rw [Pi.sub_apply]
+        nlinarith [sq_nonneg (‖f z‖ - ‖g z‖)]
+      exact (mul_le_mul_of_nonneg_right h1 (Real.exp_nonneg _)).trans_eq (by ring)
+  have hsumi := (hfi.const_mul 2).add (hgi.const_mul 2)
+  have hi : Integrable fun z ↦ ‖(f - g) z‖ ^ 2 * Real.exp (-2 * φ z) :=
+    hsumi.mono' (((hf.sub hg).norm.pow 2).mul
+      (Real.continuous_exp.comp (continuous_const.mul hφ))).aestronglyMeasurable
+      (.of_forall fun z ↦ by
+        rw [Real.norm_of_nonneg (by positivity)]
+        exact hsum z)
+  refine ⟨hi, (integral_mono hi hsumi hsum).trans_eq ?_⟩
+  simp only [Pi.add_apply]
+  rw [integral_add (hfi.const_mul 2) (hgi.const_mul 2), integral_const_mul, integral_const_mul]
 
 /-! ### Cut-off functions -/
 
@@ -168,12 +222,6 @@ theorem norm_dbar_ofReal_mul_le {θ : Cn n → ℝ} {f : Cn n → ℂ} {z : Cn n
         gcongr
     _ = ‖fderiv ℝ θ z‖ * ‖f z‖ * ‖v‖ := by ring
 
-/-- An entire function is smooth as a function of the real variables. -/
-theorem contDiff_real_of_differentiable {f : Cn n → ℂ} (hf : Differentiable ℂ f) :
-    ContDiff ℝ ∞ f :=
-  contDiff_iff_contDiffAt.2 fun _ ↦
-    ((hf.differentiableOn.analyticAt_of_finiteDimensional univ_mem).contDiffAt).restrict_scalars ℝ
-
 /-- The cut-off used here, with the bound of its derivative. -/
 theorem exists_cutoff_fderiv (n : ℕ) :
     ∃ k : Cn n → ℝ, IsCutoff (1 / 2) 1 k ∧ ∃ B : ℝ, 0 < B ∧ (∀ ζ, ‖fderiv ℝ k ζ‖ ≤ B) ∧
@@ -200,21 +248,26 @@ theorem exists_cutoff_fderiv (n : ℕ) :
 def locWeight (κ : ℝ) (w z : Cn n) : ℝ :=
   Real.exp (-κ * √(1 + ‖z - w‖ ^ 2))
 
+/-- The weight of the localised estimate is continuous. -/
 theorem continuous_locWeight (κ : ℝ) (w : Cn n) : Continuous (locWeight κ w) :=
   Real.continuous_exp.comp (continuous_const.mul (Real.continuous_sqrt.comp
     (continuous_const.add ((continuous_id.sub continuous_const).norm.pow 2))))
 
+/-- The weight of the localised estimate is nonnegative. -/
 theorem locWeight_nonneg (κ : ℝ) (w z : Cn n) : 0 ≤ locWeight κ w z :=
   Real.exp_nonneg _
 
+/-- The weight of the localised estimate is at most `1`. -/
 theorem locWeight_le_one {κ : ℝ} (hκ : 0 ≤ κ) (w z : Cn n) : locWeight κ w z ≤ 1 :=
   Real.exp_le_one_iff.2 (mul_nonpos_of_nonpos_of_nonneg (neg_nonpos.2 hκ) (Real.sqrt_nonneg _))
 
+/-- The weight of the localised estimate is small far from `w`. -/
 theorem locWeight_le {κ : ℝ} (hκ : 0 ≤ κ) {w z : Cn n} {d : ℝ} (hd : d ≤ ‖z - w‖) :
     locWeight κ w z ≤ Real.exp (-κ * d) := by
   refine Real.exp_le_exp.2 (mul_le_mul_of_nonpos_left (hd.trans ?_) (neg_nonpos.2 hκ))
   exact Real.le_sqrt_of_sq_le (le_add_of_nonneg_left zero_le_one)
 
+/-- The weight of the localised estimate is bounded below near `w`. -/
 theorem le_locWeight {κ : ℝ} (hκ : 0 ≤ κ) {w z : Cn n} (h : z ∈ ball w 1) :
     Real.exp (-κ * 2) ≤ locWeight κ w z := by
   refine Real.exp_le_exp.2 (mul_le_mul_of_nonpos_left ?_ (neg_nonpos.2 hκ))
@@ -280,16 +333,8 @@ theorem exists_key_estimate (n : ℕ) {m : ℝ} (hm : 0 < m) (M : ℝ) :
       hFc.comp_left (g := fun a : ℂ ↦ ‖a‖ ^ 2) (by simp)
     exact ((hF.continuous.norm.pow 2).mul hec).integrable_of_hasCompactSupport
       (hs.mul_right (f' := fun z ↦ Real.exp (-2 * φ z)))
-  have hhi : Integrable fun z ↦ ‖(F - u) z‖ ^ 2 * Real.exp (-2 * φ z) := by
-    refine ((hFi.const_mul 2).add (hui.const_mul 2)).mono'
-      (((hh.continuous.norm.pow 2).mul hec).aestronglyMeasurable) (.of_forall fun z ↦ ?_)
-    rw [Real.norm_of_nonneg (by positivity)]
-    have h1 : ‖(F - u) z‖ ^ 2 ≤ 2 * ‖F z‖ ^ 2 + 2 * ‖u z‖ ^ 2 := by
-      have h2 := pow_le_pow_left₀ (norm_nonneg _) (norm_sub_le (F z) (u z)) 2
-      rw [Pi.sub_apply]
-      nlinarith [sq_nonneg (‖F z‖ - ‖u z‖)]
-    simp only [Pi.add_apply]
-    exact (mul_le_mul_of_nonneg_right h1 (Real.exp_nonneg _)).trans_eq (by ring)
+  have hhi := (integrable_and_integral_sq_norm_sub_le hφ.isWeight.continuous hF.continuous
+    hu.continuous hFi hui).1
   have hrep := (isReproducingKernel_fockKernel hφ.isWeight).reproduces (F - u)
     ((memFock_two_iff hφ.isWeight.continuous).2 ⟨hh, hhi⟩) w
   -- the orthogonality of `u` to the kernel
@@ -300,16 +345,8 @@ theorem exists_key_estimate (n : ℕ) {m : ℝ} (hm : 0 < m) (M : ℝ) :
   have hFint : Integrable fun z ↦ F z * conj (fockKernel φ z w) * (Real.exp (-2 * φ z) : ℂ) :=
     ((hF.continuous.mul (continuous_conj.comp hKc)).mul
       (continuous_ofReal.comp hec)).integrable_of_hasCompactSupport hFc.mul_right.mul_right
-  have huint : Integrable fun z ↦ u z * conj (fockKernel φ z w) * (Real.exp (-2 * φ z) : ℂ) := by
-    refine (hui.add (integrable_sq_fockKernel hφ.isWeight w)).mono'
-      (((hu.continuous.mul (continuous_conj.comp hKc)).mul
-        (continuous_ofReal.comp hec)).aestronglyMeasurable) (.of_forall fun z ↦ ?_)
-    rw [norm_mul, norm_mul, Complex.norm_conj, Complex.norm_of_nonneg (Real.exp_nonneg _)]
-    simp only [Pi.add_apply]
-    rw [← add_mul]
-    refine mul_le_mul_of_nonneg_right ?_ (Real.exp_nonneg _)
-    nlinarith [sq_nonneg (‖u z‖ - ‖fockKernel φ z w‖), norm_nonneg (u z),
-      norm_nonneg (fockKernel φ z w)]
+  have huint := integrable_mul_conj_mul_exp hφ.isWeight.continuous hu.continuous hKc hui
+    (integrable_sq_fockKernel hφ.isWeight w)
   have hid : F w - ∫ z, F z * conj (fockKernel φ z w) * (Real.exp (-2 * φ z) : ℂ) = u w := by
     have h1 : (∫ z, (F - u) z * conj (fockKernel φ z w) * (Real.exp (-2 * φ z) : ℂ))
         = ∫ z, F z * conj (fockKernel φ z w) * (Real.exp (-2 * φ z) : ℂ) := by
@@ -348,39 +385,72 @@ theorem exists_key_estimate (n : ℕ) {m : ℝ} (hm : 0 < m) (M : ℝ) :
 
 /-! ### Decay away from the diagonal -/
 
-/-- The off-diagonal decay for smooth weights. -/
-theorem exists_decay_smooth (n : ℕ) {m : ℝ} (hm : 0 < m) (M : ℝ) :
-    ∃ c C : ℝ, 0 < c ∧ 0 < C ∧ ∀ φ : Cn n → ℝ, IsSmoothWeight m M φ → ∀ z w,
-      ‖fockKernel φ z w‖ * Real.exp (-φ z - φ w) ≤ C * Real.exp (-c * ‖z - w‖) := by
-  obtain ⟨κ, C₀, hκ, hC₀, hkey⟩ := exists_key_estimate n hm M
-  obtain ⟨C₁, hC₁, hdiag⟩ := exists_diagonal_le n m M
-  obtain ⟨C₂, hC₂, hsub⟩ := exists_submean_sq n M (r := 1 / 2) (by norm_num)
-  obtain ⟨k, hk, B, hB, hkB, hksupp⟩ := exists_cutoff_fderiv n
+/-- A bound of the weighted diagonal bounds the weighted kernel everywhere. -/
+theorem norm_fockKernel_mul_exp_le (hφ : IsWeight m M φ) {C : ℝ} (hC : 0 ≤ C)
+    (hdiag : ∀ x, (fockKernel φ x x).re * Real.exp (-φ x) ^ 2 ≤ C) (z w : Cn n) :
+    ‖fockKernel φ z w‖ * Real.exp (-φ z - φ w) ≤ C := by
+  refine le_of_pow_le_pow_left₀ two_ne_zero hC ?_
+  rw [show Real.exp (-φ z - φ w) = Real.exp (-φ z) * Real.exp (-φ w) by
+    rw [← Real.exp_add, sub_eq_add_neg], sq C]
+  refine le_trans ?_ (mul_le_mul (hdiag z) (hdiag w)
+    (mul_nonneg (re_fockKernel_self_nonneg hφ w) (sq_nonneg _)) hC)
+  have h := mul_le_mul_of_nonneg_right (sq_norm_fockKernel_le hφ z w)
+    (sq_nonneg (Real.exp (-φ z) * Real.exp (-φ w)))
+  exact (mul_pow _ _ 2).trans_le (h.trans_eq (by ring))
+
+/-- The `∂̄` of a cut-off of `K(·, w)` around `z`, weighted by `locWeight`, is exponentially small
+in the distance of `z` and `w`. -/
+private lemma integral_dbar_cutoff_kernel_le (hφ : IsWeight m M φ) {κ B : ℝ} (hκ : 0 ≤ κ)
+    {k : Cn n → ℝ} (hk : Differentiable ℝ k) (hkB : ∀ ζ, ‖fderiv ℝ k ζ‖ ≤ B)
+    (hksupp : ∀ ζ, fderiv ℝ k ζ ≠ 0 → ‖ζ‖ ≤ 1) (z w : Cn n) :
+    ∫ x, ‖conjWirtingerDeriv (fun x ↦ (k (x - z) : ℂ) * fockKernel φ x w) x‖ ^ 2 *
+        Real.exp (-2 * φ x) * locWeight κ w x ≤
+      (B ^ 2 * Real.exp (-κ * (‖z - w‖ - 1))) * (fockKernel φ w w).re := by
+  have hdbar : ∀ x, ‖conjWirtingerDeriv (fun x ↦ (k (x - z) : ℂ) * fockKernel φ x w) x‖
+      ≤ ‖fderiv ℝ k (x - z)‖ * ‖fockKernel φ x w‖ := fun x ↦ by
+    rw [← fderiv_comp_sub (𝕜 := ℝ) (f := k) z]
+    exact norm_dbar_ofReal_mul_le ((hk _).comp x (differentiableAt_id.sub_const z))
+      (differentiable_fockKernel hφ w x)
+  rw [re_fockKernel_self hφ w, ← integral_const_mul]
+  refine integral_mono_of_nonneg (.of_forall fun x ↦
+    mul_nonneg (by positivity) (locWeight_nonneg _ _ _))
+    ((integrable_sq_fockKernel hφ w).const_mul _) (.of_forall fun x ↦ ?_)
+  by_cases h0 : fderiv ℝ k (x - z) = 0
+  · have h3 := hdbar x
+    rw [h0, norm_zero, zero_mul] at h3
+    have h4 := le_antisymm h3 (norm_nonneg _)
+    simp only [h4]
+    rw [zero_pow two_ne_zero, zero_mul, zero_mul]
+    positivity
+  have h3 := (hdbar x).trans (mul_le_mul_of_nonneg_right (hkB _) (norm_nonneg _))
+  have h4 : ‖z - w‖ - 1 ≤ ‖x - w‖ := by
+    have h5 := norm_sub_le_norm_sub_add_norm_sub z x w
+    rw [norm_sub_rev z x] at h5
+    linarith [hksupp _ h0]
+  have h6 := mul_le_mul (mul_le_mul_of_nonneg_right
+    (pow_le_pow_left₀ (norm_nonneg _) h3 2) (Real.exp_nonneg (-2 * φ x)))
+    (locWeight_le hκ h4) (locWeight_nonneg _ _ _) (by positivity)
+  exact h6.trans_eq (by ring)
+
+/-- Far from `w` the mass of `K(·, w)` in a ball around `z` is exponentially small: apply the key
+estimate to a cut-off of `K(·, w)` around `z`. -/
+private lemma integral_ball_sq_fockKernel_le {m M κ C₀ C₁ B : ℝ} {φ : Cn n → ℝ}
+    (hφ : IsSmoothWeight m M φ) (hκ : 0 < κ) (hC₀ : 0 < C₀) (hC₁ : 0 < C₁) (hB : 0 < B)
+    {z w : Cn n} (hfar : 3 ≤ ‖z - w‖)
+    (hkey : ∀ F : Cn n → ℂ, ContDiff ℝ ∞ F → HasCompactSupport F →
+      (∀ z ∈ ball w 1, conjWirtingerDeriv F z = 0) →
+        (‖F w - ∫ z, F z * conj (fockKernel φ z w) * (Real.exp (-2 * φ z) : ℂ)‖ *
+            Real.exp (-φ w)) ^ 2 ≤
+          C₀ * ∫ z, ‖conjWirtingerDeriv F z‖ ^ 2 * Real.exp (-2 * φ z) * locWeight κ w z)
+    (hdiag : (fockKernel φ w w).re * Real.exp (-φ w) ^ 2 ≤ C₁) {k : Cn n → ℝ}
+    (hk : IsCutoff (1 / 2) 1 k) (hkB : ∀ ζ, ‖fderiv ℝ k ζ‖ ≤ B)
+    (hksupp : ∀ ζ, fderiv ℝ k ζ ≠ 0 → 1 / 2 ≤ ‖ζ‖ ∧ ‖ζ‖ ≤ 1) :
+    ∫ x in ball z (1 / 2), ‖fockKernel φ x w‖ ^ 2 * Real.exp (-2 * φ x) ≤
+      √(C₀ * B ^ 2 * Real.exp κ * C₁) * Real.exp (-(κ / 2) * ‖z - w‖) *
+        (Real.exp (-φ w) ^ 2)⁻¹ := by
+  have hw := hφ.isWeight
   set A : ℝ := C₀ * B ^ 2 * Real.exp κ * C₁ with hA
   have hA0 : 0 < A := by positivity
-  set D : ℝ := √(C₂ * √A) with hD
-  refine ⟨κ / 4, max D (C₁ * Real.exp (κ / 4 * 3)), by positivity,
-    lt_max_of_lt_right (by positivity), fun φ hφ z w ↦ ?_⟩
-  have hw := hφ.isWeight
-  have hsplit : Real.exp (-φ z - φ w) = Real.exp (-φ z) * Real.exp (-φ w) := by
-    rw [← Real.exp_add, sub_eq_add_neg]
-  have hdiag' : ∀ x, (fockKernel φ x x).re * Real.exp (-φ x) ^ 2 ≤ C₁ := fun x ↦ by
-    rw [← Real.exp_natCast_mul, Nat.cast_ofNat, mul_neg, ← neg_mul]
-    exact hdiag φ hw x
-  rcases lt_or_ge ‖z - w‖ 3 with hnear | hfar
-  · have h1 : (‖fockKernel φ z w‖ * Real.exp (-φ z - φ w)) ^ 2 ≤ C₁ ^ 2 := by
-      have h2 := mul_le_mul (hdiag' z) (hdiag' w)
-        (mul_nonneg (re_fockKernel_self_nonneg hw w) (sq_nonneg _)) hC₁.le
-      rw [hsplit, sq C₁]
-      refine le_trans ?_ h2
-      have h3 := mul_le_mul_of_nonneg_right (sq_norm_fockKernel_le hw z w)
-        (sq_nonneg (Real.exp (-φ z) * Real.exp (-φ w)))
-      exact (mul_pow _ _ 2).trans_le (h3.trans_eq (by ring))
-    refine (le_of_pow_le_pow_left₀ two_ne_zero hC₁.le h1).trans ?_
-    refine le_trans ?_ (mul_le_mul_of_nonneg_right (le_max_right _ _) (Real.exp_nonneg _))
-    rw [mul_assoc, ← Real.exp_add]
-    refine le_mul_of_one_le_right hC₁.le (Real.one_le_exp ?_)
-    nlinarith
   set K : Cn n → ℂ := fun x ↦ fockKernel φ x w with hKdef
   have hK : Differentiable ℂ K := differentiable_fockKernel hw w
   set θ : Cn n → ℝ := fun x ↦ k (x - z)
@@ -388,7 +458,7 @@ theorem exists_decay_smooth (n : ℕ) {m : ℝ} (hm : 0 < m) (M : ℝ) :
     (contDiff_id.sub contDiff_const)
   set F : Cn n → ℂ := fun x ↦ (θ x : ℂ) * K x with hFdef
   have hF : ContDiff ℝ ∞ F :=
-    (ofRealCLM.contDiff.comp hθs).mul (contDiff_real_of_differentiable hK)
+    (ofRealCLM.contDiff.comp hθs).mul (hK.contDiff_of_finiteDimensional.restrict_scalars ℝ)
   have hθ0 : ∀ x ∉ closedBall z 1, θ x = 0 := fun x hx ↦ by
     by_contra h
     refine hx ?_
@@ -431,36 +501,17 @@ theorem exists_decay_smooth (n : ℕ) {m : ℝ} (hm : 0 < m) (M : ℝ) :
     rw [mul_assoc (θ x : ℂ), mul_conj']
     push_cast
     ring
-  have h1 := hkey φ hφ F hF hFc w hF0
+  have h1 := hkey F hF hFc hF0
   rw [hFw, hint, zero_sub, norm_neg, Complex.norm_of_nonneg hI00] at h1
   have h2 : ∫ x, ‖conjWirtingerDeriv F x‖ ^ 2 * Real.exp (-2 * φ x) * locWeight κ w x ≤
-      (B ^ 2 * Real.exp (-κ * (‖z - w‖ - 1))) * (fockKernel φ w w).re := by
-    rw [re_fockKernel_self hw w, ← integral_const_mul]
-    refine integral_mono_of_nonneg (.of_forall fun x ↦
-      mul_nonneg (by positivity) (locWeight_nonneg _ _ _)) (hKi.const_mul _)
-      (.of_forall fun x ↦ ?_)
-    by_cases h0 : fderiv ℝ k (x - z) = 0
-    · have h3 := hdbar x
-      rw [h0, norm_zero, zero_mul] at h3
-      have h4 : ‖conjWirtingerDeriv F x‖ = 0 := le_antisymm h3 (norm_nonneg _)
-      simp only [h4]
-      rw [zero_pow two_ne_zero, zero_mul, zero_mul]
-      positivity
-    have h3 : ‖conjWirtingerDeriv F x‖ ≤ B * ‖K x‖ :=
-      (hdbar x).trans (mul_le_mul_of_nonneg_right (hkB _) (norm_nonneg _))
-    have h4 : ‖z - w‖ - 1 ≤ ‖x - w‖ := by
-      have h5 := norm_sub_le_norm_sub_add_norm_sub z x w
-      rw [norm_sub_rev z x] at h5
-      linarith [(hksupp _ h0).2]
-    have h6 := mul_le_mul (mul_le_mul_of_nonneg_right
-      (pow_le_pow_left₀ (norm_nonneg _) h3 2) (Real.exp_nonneg (-2 * φ x)))
-      (locWeight_le hκ.le h4) (locWeight_nonneg _ _ _) (by positivity)
-    exact h6.trans_eq (by ring)
+      (B ^ 2 * Real.exp (-κ * (‖z - w‖ - 1))) * (fockKernel φ w w).re :=
+    integral_dbar_cutoff_kernel_le hw hκ.le (hk.isTest.contDiff.differentiable (by simp)) hkB
+      (fun ζ h ↦ (hksupp ζ h).2) z w
   have h3 : I₀ ^ 2 ≤ A * Real.exp (-κ * ‖z - w‖) * (Real.exp (-φ w) ^ 2)⁻¹ ^ 2 := by
     have he : 0 < Real.exp (-φ w) ^ 2 := by positivity
     have h4 : (fockKernel φ w w).re ≤ C₁ * (Real.exp (-φ w) ^ 2)⁻¹ := by
       rw [← div_eq_mul_inv, le_div_iff₀ he]
-      exact hdiag' w
+      exact hdiag
     have h5 := h1.trans (mul_le_mul_of_nonneg_left (h2.trans
       (mul_le_mul_of_nonneg_left h4 (by positivity))) hC₀.le)
     have h6 : Real.exp (-κ * (‖z - w‖ - 1)) = Real.exp κ * Real.exp (-κ * ‖z - w‖) := by
@@ -476,6 +527,7 @@ theorem exists_decay_smooth (n : ℕ) {m : ℝ} (hm : 0 < m) (M : ℝ) :
     rw [mul_pow, mul_pow, Real.sq_sqrt hA0.le,
       ← Real.exp_natCast_mul 2 (-(κ / 2) * ‖z - w‖)]
     ring_nf
+  refine le_trans ?_ h4
   have h5 : ∫ x in ball z (1 / 2), ‖K x‖ ^ 2 * Real.exp (-2 * φ x) ≤ I₀ := by
     have h6 : ∫ x in ball z (1 / 2), ‖K x‖ ^ 2 * Real.exp (-2 * φ x)
         = ∫ x in ball z (1 / 2), θ x * (‖K x‖ ^ 2 * Real.exp (-2 * φ x)) := by
@@ -485,8 +537,42 @@ theorem exists_decay_smooth (n : ℕ) {m : ℝ} (hm : 0 < m) (M : ℝ) :
       simp only [this, one_mul]
     rw [h6]
     exact setIntegral_le_integral hθi (.of_forall fun x ↦ mul_nonneg (hθI x).1 (by positivity))
+  exact h5
+
+/-- The off-diagonal decay for smooth weights. -/
+theorem exists_decay_smooth (n : ℕ) {m : ℝ} (hm : 0 < m) (M : ℝ) :
+    ∃ c C : ℝ, 0 < c ∧ 0 < C ∧ ∀ φ : Cn n → ℝ, IsSmoothWeight m M φ → ∀ z w,
+      ‖fockKernel φ z w‖ * Real.exp (-φ z - φ w) ≤ C * Real.exp (-c * ‖z - w‖) := by
+  obtain ⟨κ, C₀, hκ, hC₀, hkey⟩ := exists_key_estimate n hm M
+  obtain ⟨C₁, hC₁, hdiag⟩ := exists_diagonal_le n m M
+  obtain ⟨C₂, hC₂, hsub⟩ := exists_submean_sq n M (r := 1 / 2) (by norm_num)
+  obtain ⟨k, hk, B, hB, hkB, hksupp⟩ := exists_cutoff_fderiv n
+  set A : ℝ := C₀ * B ^ 2 * Real.exp κ * C₁
+  have : 0 < A := by positivity
+  set D : ℝ := √(C₂ * √A) with hD
+  refine ⟨κ / 4, max D (C₁ * Real.exp (κ / 4 * 3)), by positivity,
+    lt_max_of_lt_right (by positivity), fun φ hφ z w ↦ ?_⟩
+  have hw := hφ.isWeight
+  have hsplit : Real.exp (-φ z - φ w) = Real.exp (-φ z) * Real.exp (-φ w) := by
+    rw [← Real.exp_add, sub_eq_add_neg]
+  have hdiag' : ∀ x, (fockKernel φ x x).re * Real.exp (-φ x) ^ 2 ≤ C₁ := fun x ↦ by
+    rw [← Real.exp_natCast_mul, Nat.cast_ofNat, mul_neg, ← neg_mul]
+    exact hdiag φ hw x
+  rcases lt_or_ge ‖z - w‖ 3 with hnear | hfar
+  · refine (norm_fockKernel_mul_exp_le hw hC₁.le hdiag' z w).trans ?_
+    refine le_trans ?_ (mul_le_mul_of_nonneg_right (le_max_right _ _) (Real.exp_nonneg _))
+    rw [mul_assoc, ← Real.exp_add]
+    refine le_mul_of_one_le_right hC₁.le (Real.one_le_exp ?_)
+    nlinarith
+  set K : Cn n → ℂ := fun x ↦ fockKernel φ x w with hKdef
+  have hK : Differentiable ℂ K := differentiable_fockKernel hw w
+  have hKi : Integrable fun x ↦ ‖K x‖ ^ 2 * Real.exp (-2 * φ x) := integrable_sq_fockKernel hw w
+  have h5 : ∫ x in ball z (1 / 2), ‖K x‖ ^ 2 * Real.exp (-2 * φ x) ≤
+      √A * Real.exp (-(κ / 2) * ‖z - w‖) * (Real.exp (-φ w) ^ 2)⁻¹ :=
+    integral_ball_sq_fockKernel_le hφ hκ hC₀ hC₁ hB hfar (hkey φ hφ · · · w) (hdiag' w) hk hkB
+      hksupp
   have h6 := (hsub m φ hw K z hK.differentiableOn hKi.integrableOn).trans
-    (mul_le_mul_of_nonneg_left (h5.trans h4) hC₂.le)
+    (mul_le_mul_of_nonneg_left h5 hC₂.le)
   have h7 : (‖fockKernel φ z w‖ * Real.exp (-φ z - φ w)) ^ 2
       ≤ (D * Real.exp (-(κ / 4) * ‖z - w‖)) ^ 2 := by
     have he : 0 < Real.exp (-φ w) ^ 2 := by positivity
@@ -602,12 +688,6 @@ theorem exists_pow_mul_exp_le (N : ℕ) {a : ℝ} (ha : 0 < a) :
     le_div_iff₀ (by positivity), mul_comm, mul_comm (N.factorial : ℝ)]
   exact h
 
-theorem volume_real_ball_eq_pow_mul (w : Cn n) {R : ℝ} (hR : 0 < R) :
-    volume.real (ball w R) =
-      R ^ Module.finrank ℝ (Cn n) * volume.real (ball (0 : Cn n) 1) := by
-  rw [measureReal_def, measureReal_def, Measure.addHaar_ball_of_pos _ w hR, ENNReal.toReal_mul,
-    ENNReal.toReal_ofReal (by positivity)]
-
 /-- A bound of an integral over a ball, with a weight `e > 0` outside the integral. -/
 theorem norm_setIntegral_ball_mul_le {H : Cn n → ℂ} {w : Cn n} {R b e : ℝ} (hR : 0 < R)
     (he : 0 < e) (h : ∀ x ∈ ball w R, ‖H x‖ * e ≤ b) :
@@ -617,9 +697,179 @@ theorem norm_setIntegral_ball_mul_le {H : Cn n → ℂ} {w : Cn n} {R b e : ℝ}
     (C := b * e⁻¹) measure_ball_lt_top fun x hx ↦ by
       rw [← div_eq_mul_inv, le_div_iff₀ he]
       exact h x hx
-  rw [volume_real_ball_eq_pow_mul w hR] at h1
+  rw [Measure.addHaar_real_ball_of_pos volume w hR] at h1
   refine (mul_le_mul_of_nonneg_right h1 he.le).trans_eq ?_
   field_simp
+
+/-- The `∂̄` of a cut-off of `f` at radius `R`, weighted by `locWeight`, is exponentially small
+in `R`. -/
+private lemma integral_dbar_cutoff_le {κ B R S : ℝ} (hκ : 0 ≤ κ) (hB : 0 ≤ B) (hR : 0 < R)
+    {f : Cn n → ℂ} (hf : Differentiable ℂ f) {χ : Cn n → ℝ} (hχ : Differentiable ℝ χ) {w : Cn n}
+    (hS : ∀ z ∈ ball w R, ‖f z‖ * Real.exp (-φ z) ≤ S) (hχB : ∀ z, ‖fderiv ℝ χ z‖ ≤ B)
+    (hχd : ∀ z, fderiv ℝ χ z ≠ 0 → R - 2 ≤ ‖z - w‖ ∧ ‖z - w‖ < R) :
+    ∫ x, ‖conjWirtingerDeriv (fun x ↦ (χ x : ℂ) * f x) x‖ ^ 2 * Real.exp (-2 * φ x) *
+        locWeight κ w x ≤
+      (B * S) ^ 2 * Real.exp (-κ * (R - 2)) *
+        (R ^ Module.finrank ℝ (Cn n) * volume.real (ball (0 : Cn n) 1)) := by
+  set F : Cn n → ℂ := fun x ↦ (χ x : ℂ) * f x
+  have hdbar : ∀ x, ‖conjWirtingerDeriv F x‖ ≤ ‖fderiv ℝ χ x‖ * ‖f x‖ := fun x ↦
+    norm_dbar_ofReal_mul_le (hχ x) (hf x)
+  have hzero : ∀ x ∉ ball w R,
+      ‖conjWirtingerDeriv F x‖ ^ 2 * Real.exp (-2 * φ x) * locWeight κ w x = 0 := fun x hx ↦ by
+    have h0 : fderiv ℝ χ x = 0 := by
+      by_contra h
+      exact hx (by rw [mem_ball, dist_eq_norm]; exact (hχd x h).2)
+    have h3 := hdbar x
+    rw [h0, norm_zero, zero_mul] at h3
+    rw [le_antisymm h3 (norm_nonneg _), zero_pow two_ne_zero, zero_mul, zero_mul]
+  rw [← setIntegral_eq_integral_of_forall_compl_eq_zero hzero]
+  refine (Real.le_norm_self _).trans ?_
+  refine (norm_setIntegral_le_of_norm_le_const (μ := volume) (s := ball w R)
+    (C := (B * S) ^ 2 * Real.exp (-κ * (R - 2))) measure_ball_lt_top fun x hx ↦ ?_).trans_eq
+    (by rw [Measure.addHaar_real_ball_of_pos volume w hR])
+  rw [Real.norm_of_nonneg (mul_nonneg (by positivity) (locWeight_nonneg _ _ _))]
+  by_cases h0 : fderiv ℝ χ x = 0
+  · have h3 := hdbar x
+    rw [h0, norm_zero, zero_mul] at h3
+    rw [le_antisymm h3 (norm_nonneg _), zero_pow two_ne_zero, zero_mul, zero_mul]
+    positivity
+  have h3 : ‖conjWirtingerDeriv F x‖ * Real.exp (-φ x) ≤ B * S := by
+    refine (mul_le_mul_of_nonneg_right ((hdbar x).trans
+      (mul_le_mul_of_nonneg_right (hχB x) (norm_nonneg _))) (Real.exp_nonneg _)).trans ?_
+    rw [mul_assoc]
+    exact mul_le_mul_of_nonneg_left (hS x hx) hB
+  have h4 : Real.exp (-2 * φ x) = Real.exp (-φ x) ^ 2 := by
+    rw [← Real.exp_natCast_mul]; ring_nf
+  rw [h4, ← mul_pow]
+  exact mul_le_mul (pow_le_pow_left₀ (by positivity) h3 2) (locWeight_le hκ (hχd x h0).1)
+    (locWeight_nonneg _ _ _) (by positivity)
+
+/-- The error made in replacing a cut-off at radius `R` by the ball of radius `R`, for a function
+that decays exponentially. -/
+private lemma norm_setIntegral_cutoff_sub_one_le {G : Cn n → ℂ} {χ : Cn n → ℝ} {w : Cn n}
+    {R S C c e : ℝ} (hR : 0 < R) (he : 0 < e) (hS : 0 ≤ S) (hC : 0 ≤ C) (hc : 0 ≤ c)
+    (hG : ∀ x ∈ ball w R, ‖G x‖ * e ≤ S * (C * Real.exp (-c * ‖x - w‖)))
+    (hχI : ∀ z, χ z ∈ Icc (0 : ℝ) 1) (hχ1 : ∀ z, ‖z - w‖ ≤ R - 2 → χ z = 1) :
+    ‖∫ x in ball w R, ((χ x : ℂ) - 1) * G x‖ * e ≤
+      S * (C * Real.exp (-c * (R - 2))) *
+        (R ^ Module.finrank ℝ (Cn n) * volume.real (ball (0 : Cn n) 1)) := by
+  refine norm_setIntegral_ball_mul_le hR he fun x hx ↦ ?_
+  by_cases hfar : ‖x - w‖ ≤ R - 2
+  · rw [hχ1 x hfar, ofReal_one, sub_self, zero_mul, norm_zero, zero_mul]
+    positivity
+  have h5 : ‖(χ x : ℂ) - 1‖ ≤ 1 := by
+    rw [← ofReal_one, ← ofReal_sub, Complex.norm_real, Real.norm_eq_abs, abs_le]
+    constructor <;> linarith [(hχI x).1, (hχI x).2]
+  rw [norm_mul, mul_assoc]
+  refine (mul_le_of_le_one_left (by positivity) h5).trans ((hG x hx).trans ?_)
+  refine mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left (Real.exp_le_exp.2 ?_) hC) hS
+  exact mul_le_mul_of_nonpos_left (not_le.1 hfar).le (neg_nonpos.2 hc)
+
+/-- For a radius at most `4` both terms of the reproducing formula on a ball are bounded. -/
+private lemma norm_sub_setIntegral_le_of_le_four {G : Cn n → ℂ} {a : ℂ} {w : Cn n}
+    {R S C c d e : ℝ} (hR : 0 < R) (hR4 : R ≤ 4) (he : 0 < e) (hS : 0 ≤ S) (hC : 0 ≤ C)
+    (hd : 0 ≤ d) (hc : 0 ≤ c) (ha : ‖a‖ * e ≤ S)
+    (hG : ∀ x ∈ ball w R, ‖G x‖ * e ≤ S * (C * Real.exp (-d * ‖x - w‖))) :
+    ‖a - ∫ z in ball w R, G z‖ * e ≤
+      (1 + C * (4 ^ Module.finrank ℝ (Cn n) * volume.real (ball (0 : Cn n) 1))) *
+        Real.exp (c * 4) * S * Real.exp (-c * R) := by
+  set N := Module.finrank ℝ (Cn n)
+  set V := volume.real (ball (0 : Cn n) 1)
+  have hV0 : 0 ≤ V := measureReal_nonneg
+  have h1 : ‖∫ z in ball w R, G z‖ * e ≤ S * C * (R ^ N * V) := by
+    refine norm_setIntegral_ball_mul_le hR he fun x hx ↦ (hG x hx).trans ?_
+    refine mul_le_mul_of_nonneg_left (mul_le_of_le_one_right hC ?_) hS
+    exact Real.exp_le_one_iff.2 (mul_nonpos_of_nonpos_of_nonneg (neg_nonpos.2 hd) (norm_nonneg _))
+  have h2 : S * C * (R ^ N * V) ≤ S * C * (4 ^ N * V) :=
+    mul_le_mul_of_nonneg_left
+      (mul_le_mul_of_nonneg_right (pow_le_pow_left₀ hR.le hR4 N) hV0) (by positivity)
+  have h3 : 1 ≤ Real.exp (c * 4) * Real.exp (-c * R) := by
+    rw [← Real.exp_add]
+    exact Real.one_le_exp (by nlinarith)
+  calc ‖a - ∫ z in ball w R, G z‖ * e
+      ≤ ‖a‖ * e + ‖∫ z in ball w R, G z‖ * e := by
+        rw [← add_mul]
+        exact mul_le_mul_of_nonneg_right (norm_sub_le _ _) he.le
+    _ ≤ S * (1 + C * (4 ^ N * V)) := by
+        refine (add_le_add ha (h1.trans h2)).trans_eq (by ring)
+    _ ≤ S * (1 + C * (4 ^ N * V)) * (Real.exp (c * 4) * Real.exp (-c * R)) :=
+        le_mul_of_one_le_right (by positivity) h3
+    _ = _ := by ring
+
+/-- The key estimate applied to a cut-off of `f` at radius `R`. -/
+private lemma norm_sub_setIntegral_cutoff_le {κ c C₀ B P₁ R S : ℝ} (hκ : 0 < κ) (hC₀ : 0 < C₀)
+    (hB : 0 < B) (hP₁ : 0 < P₁) (hcκ : c ≤ κ / 4) (hR : 4 ≤ R) (hS0 : 0 ≤ S)
+    (hpow : R ^ Module.finrank ℝ (Cn n) * Real.exp (-(κ / 2) * R) ≤ P₁) {w : Cn n}
+    (hkey : ∀ F : Cn n → ℂ, ContDiff ℝ ∞ F → HasCompactSupport F →
+      (∀ z ∈ ball w 1, conjWirtingerDeriv F z = 0) →
+        (‖F w - ∫ z, F z * conj (fockKernel φ z w) * (Real.exp (-2 * φ z) : ℂ)‖ *
+            Real.exp (-φ w)) ^ 2 ≤
+          C₀ * ∫ z, ‖conjWirtingerDeriv F z‖ ^ 2 * Real.exp (-2 * φ z) * locWeight κ w z)
+    {f : Cn n → ℂ} (hf : Differentiable ℂ f)
+    (hS : ∀ z ∈ ball w R, ‖f z‖ * Real.exp (-φ z) ≤ S) {χ : Cn n → ℝ} (hχs : ContDiff ℝ ∞ χ)
+    (hχ1 : ∀ z, ‖z - w‖ ≤ R - 2 → χ z = 1) (hχsupp : ∀ z, χ z ≠ 0 → ‖z - w‖ < R)
+    (hχB : ∀ z, ‖fderiv ℝ χ z‖ ≤ B)
+    (hχd : ∀ z, fderiv ℝ χ z ≠ 0 → R - 2 ≤ ‖z - w‖ ∧ ‖z - w‖ < R) :
+    ‖f w - ∫ x in ball w R,
+          (χ x : ℂ) * (f x * conj (fockKernel φ x w) * (Real.exp (-2 * φ x) : ℂ))‖ *
+        Real.exp (-φ w) ≤
+      √(C₀ * B ^ 2 * volume.real (ball (0 : Cn n) 1) * P₁ * Real.exp (κ * 2)) * S *
+        Real.exp (-c * R) := by
+  set d := Module.finrank ℝ (Cn n)
+  set V : ℝ := volume.real (ball (0 : Cn n) 1)
+  have : 0 ≤ V := measureReal_nonneg
+  set G : Cn n → ℂ := fun x ↦ f x * conj (fockKernel φ x w) * (Real.exp (-2 * φ x) : ℂ) with hG
+  set F : Cn n → ℂ := fun x ↦ (χ x : ℂ) * f x with hFdef
+  have hF : ContDiff ℝ ∞ F :=
+    (ofRealCLM.contDiff.comp hχs).mul (hf.contDiff_of_finiteDimensional.restrict_scalars ℝ)
+  have hχ0 : ∀ x ∉ ball w R, χ x = 0 := fun x hx ↦ by
+    by_contra h
+    exact hx (by rw [mem_ball, dist_eq_norm]; exact hχsupp x h)
+  have hFc : HasCompactSupport F :=
+    HasCompactSupport.intro (isCompact_closedBall w R) fun x hx ↦ by
+      simp [hFdef, hχ0 x fun h ↦ hx (ball_subset_closedBall h)]
+  have hdbar : ∀ x, ‖conjWirtingerDeriv F x‖ ≤ ‖fderiv ℝ χ x‖ * ‖f x‖ := fun x ↦
+    norm_dbar_ofReal_mul_le (hχs.differentiable (by simp) x) (hf x)
+  have hF0 : ∀ x ∈ ball w 1, conjWirtingerDeriv F x = 0 := fun x hx ↦ by
+    have h0 : fderiv ℝ χ x = 0 := by
+      by_contra h
+      rw [mem_ball, dist_eq_norm] at hx
+      linarith [(hχd x h).1]
+    have h1 := hdbar x
+    rw [h0, norm_zero, zero_mul] at h1
+    exact norm_le_zero_iff.1 h1
+  have hFw : F w = f w := by
+    have : χ w = 1 := hχ1 w (by rw [sub_self, norm_zero]; linarith)
+    simp [hFdef, this]
+  have hFint : (∫ x, F x * conj (fockKernel φ x w) * (Real.exp (-2 * φ x) : ℂ))
+      = ∫ x in ball w R, (χ x : ℂ) * G x := by
+    rw [setIntegral_eq_integral_of_forall_compl_eq_zero fun x hx ↦ by simp [hχ0 x hx]]
+    refine integral_congr_ae (.of_forall fun x ↦ ?_)
+    simp only [hFdef, hG]
+    ring
+  -- the error of the cut-off formula
+  have h1 := hkey F hF hFc hF0
+  rw [hFw, hFint] at h1
+  have h2 : ∫ x, ‖conjWirtingerDeriv F x‖ ^ 2 * Real.exp (-2 * φ x) * locWeight κ w x ≤
+      (B * S) ^ 2 * Real.exp (-κ * (R - 2)) * (R ^ d * V) :=
+    integral_dbar_cutoff_le hκ.le hB.le (by linarith : (0 : ℝ) < R) hf
+      (hχs.differentiable (by simp)) hS hχB hχd
+  refine le_of_pow_le_pow_left₀ two_ne_zero (by positivity) (h1.trans ?_)
+  have h5 : Real.exp (-κ * (R - 2))
+      = Real.exp (κ * 2) * Real.exp (-(κ / 2) * R) * Real.exp (-(κ / 4) * R) ^ 2 := by
+    rw [← Real.exp_natCast_mul, ← Real.exp_add, ← Real.exp_add]; ring_nf
+  have h6 : Real.exp (-(κ / 4) * R) ≤ Real.exp (-c * R) := by
+    refine Real.exp_le_exp.2 (mul_le_mul_of_nonneg_right (neg_le_neg ?_) (by linarith))
+    exact hcκ
+  calc C₀ * ∫ x, ‖conjWirtingerDeriv F x‖ ^ 2 * Real.exp (-2 * φ x) * locWeight κ w x
+      ≤ C₀ * ((B * S) ^ 2 * Real.exp (-κ * (R - 2)) * (R ^ d * V)) :=
+        mul_le_mul_of_nonneg_left h2 hC₀.le
+    _ = C₀ * B ^ 2 * V * (R ^ d * Real.exp (-(κ / 2) * R)) * Real.exp (κ * 2) * S ^ 2 *
+          Real.exp (-(κ / 4) * R) ^ 2 := by rw [h5]; ring
+    _ ≤ C₀ * B ^ 2 * V * P₁ * Real.exp (κ * 2) * S ^ 2 * Real.exp (-c * R) ^ 2 := by
+        gcongr
+    _ = (√(C₀ * B ^ 2 * V * P₁ * Real.exp (κ * 2)) * S * Real.exp (-c * R)) ^ 2 := by
+        rw [mul_pow, mul_pow, Real.sq_sqrt (by positivity)]
 
 /-- The approximate reproducing formula for smooth weights. -/
 theorem exists_approx_smooth (n : ℕ) {m : ℝ} (hm : 0 < m) (M : ℝ) :
@@ -631,16 +881,16 @@ theorem exists_approx_smooth (n : ℕ) {m : ℝ} (hm : 0 < m) (M : ℝ) :
   obtain ⟨κ, C₀, hκ, hC₀, hkey⟩ := exists_key_estimate n hm M
   obtain ⟨c₁, C₁, hc₁, hC₁, hdec⟩ := exists_decay_smooth n hm M
   obtain ⟨B, hB, hcut⟩ := exists_large_cutoff n
-  set d := Module.finrank ℝ (Cn n) with hd
-  set V : ℝ := volume.real (ball (0 : Cn n) 1) with hV
-  have hV0 : 0 ≤ V := measureReal_nonneg
+  set d := Module.finrank ℝ (Cn n)
+  set V : ℝ := volume.real (ball (0 : Cn n) 1)
+  have : 0 ≤ V := measureReal_nonneg
   obtain ⟨P₁, hP₁, hpow₁⟩ := exists_pow_mul_exp_le d (half_pos hκ)
   obtain ⟨P₂, hP₂, hpow₂⟩ := exists_pow_mul_exp_le d (half_pos hc₁)
   set c : ℝ := min (κ / 4) (c₁ / 2)
   have hc0 : 0 < c := lt_min (by positivity) (by positivity)
-  set E₁ : ℝ := √(C₀ * B ^ 2 * V * P₁ * Real.exp (κ * 2)) with hE₁
+  set E₁ : ℝ := √(C₀ * B ^ 2 * V * P₁ * Real.exp (κ * 2))
   set E₂ : ℝ := C₁ * V * P₂ * Real.exp (c₁ * 2) with hE₂
-  set E₃ : ℝ := (1 + C₁ * (4 ^ d * V)) * Real.exp (c * 4) with hE₃
+  set E₃ : ℝ := (1 + C₁ * (4 ^ d * V)) * Real.exp (c * 4)
   have hE₁0 : 0 ≤ E₁ := Real.sqrt_nonneg _
   have hE₂0 : 0 ≤ E₂ := by positivity
   have hE₃0 : 0 < E₃ := by positivity
@@ -672,129 +922,21 @@ theorem exists_approx_smooth (n : ℕ) {m : ℝ} (hm : 0 < m) (M : ℝ) :
       ring
     rw [h1]
     exact mul_le_mul (hS x hx) (hdec φ hφ x w) (by positivity) hS0
-  have hint : ∀ (H : Cn n → ℂ) (b : ℝ), (∀ x ∈ ball w R, ‖H x‖ * Real.exp (-φ w) ≤ b) →
-      ‖∫ x in ball w R, H x‖ * Real.exp (-φ w) ≤ b * (R ^ d * V) := fun H b h ↦
-    norm_setIntegral_ball_mul_le (by linarith : (0 : ℝ) < R) (Real.exp_pos _) h
   rcases lt_or_ge R 4 with hsmall | hlarge
-  · have h1 : ‖∫ z in ball w R, G z‖ * Real.exp (-φ w) ≤ S * C₁ * (R ^ d * V) := by
-      refine hint G _ fun x hx ↦ (hGb x hx).trans ?_
-      refine mul_le_mul_of_nonneg_left (mul_le_of_le_one_right hC₁.le ?_) hS0
-      exact Real.exp_le_one_iff.2
-        (mul_nonpos_of_nonpos_of_nonneg (neg_nonpos.2 hc₁.le) (norm_nonneg _))
-    have h2 : S * C₁ * (R ^ d * V) ≤ S * C₁ * (4 ^ d * V) := by
-      refine mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_right
-        (pow_le_pow_left₀ (by linarith) hsmall.le d) hV0) (by positivity)
-    have h3 : 1 ≤ Real.exp (c * 4) * Real.exp (-c * R) := by
-      rw [← Real.exp_add]
-      exact Real.one_le_exp (by nlinarith)
-    calc ‖f w - ∫ z in ball w R, G z‖ * Real.exp (-φ w)
-        ≤ ‖f w‖ * Real.exp (-φ w) + ‖∫ z in ball w R, G z‖ * Real.exp (-φ w) := by
-          rw [← add_mul]
-          exact mul_le_mul_of_nonneg_right (norm_sub_le _ _) (Real.exp_nonneg _)
-      _ ≤ S * (1 + C₁ * (4 ^ d * V)) := by
-          refine (add_le_add (hS w hwball) (h1.trans h2)).trans_eq (by ring)
-      _ ≤ S * (1 + C₁ * (4 ^ d * V)) * (Real.exp (c * 4) * Real.exp (-c * R)) :=
-          le_mul_of_one_le_right (by positivity) h3
-      _ = E₃ * S * Real.exp (-c * R) := by rw [hE₃]; ring
-      _ ≤ (E₁ + E₂ + E₃) * S * Real.exp (-c * R) :=
-          mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right
-            (le_add_of_nonneg_left (add_nonneg hE₁0 hE₂0)) hS0) (Real.exp_nonneg _)
+  · refine (norm_sub_setIntegral_le_of_le_four (c := c) (by linarith : (0 : ℝ) < R) hsmall.le
+      (Real.exp_pos _) hS0 hC₁.le hc₁.le hc0.le (hS w hwball) hGb).trans ?_
+    exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right
+      (le_add_of_nonneg_left (add_nonneg hE₁0 hE₂0)) hS0) (Real.exp_nonneg _)
   obtain ⟨χ, hχs, hχI, hχ1, hχsupp, hχB, hχd⟩ := hcut w R
-  set F : Cn n → ℂ := fun x ↦ (χ x : ℂ) * f x with hFdef
-  have hF : ContDiff ℝ ∞ F :=
-    (ofRealCLM.contDiff.comp hχs).mul (contDiff_real_of_differentiable hf)
-  have hχ0 : ∀ x ∉ ball w R, χ x = 0 := fun x hx ↦ by
-    by_contra h
-    exact hx (by rw [mem_ball, dist_eq_norm]; exact hχsupp x h)
-  have hFc : HasCompactSupport F :=
-    HasCompactSupport.intro (isCompact_closedBall w R) fun x hx ↦ by
-      simp [hFdef, hχ0 x fun h ↦ hx (ball_subset_closedBall h)]
-  have hdbar : ∀ x, ‖conjWirtingerDeriv F x‖ ≤ ‖fderiv ℝ χ x‖ * ‖f x‖ := fun x ↦
-    norm_dbar_ofReal_mul_le (hχs.differentiable (by simp) x) (hf x)
-  have hF0 : ∀ x ∈ ball w 1, conjWirtingerDeriv F x = 0 := fun x hx ↦ by
-    have h0 : fderiv ℝ χ x = 0 := by
-      by_contra h
-      rw [mem_ball, dist_eq_norm] at hx
-      linarith [(hχd x h).1]
-    have h1 := hdbar x
-    rw [h0, norm_zero, zero_mul] at h1
-    exact norm_le_zero_iff.1 h1
-  have hFw : F w = f w := by
-    have : χ w = 1 := hχ1 w (by rw [sub_self, norm_zero]; linarith)
-    simp [hFdef, this]
-  have hFint : (∫ x, F x * conj (fockKernel φ x w) * (Real.exp (-2 * φ x) : ℂ))
-      = ∫ x in ball w R, (χ x : ℂ) * G x := by
-    rw [setIntegral_eq_integral_of_forall_compl_eq_zero fun x hx ↦ by simp [hχ0 x hx]]
-    refine integral_congr_ae (.of_forall fun x ↦ ?_)
-    simp only [hFdef, hG, hKdef]
-    ring
-  -- the error of the cut-off formula
-  have h1 := hkey φ hφ F hF hFc w hF0
-  rw [hFw, hFint] at h1
-  have h2 : ∫ x, ‖conjWirtingerDeriv F x‖ ^ 2 * Real.exp (-2 * φ x) * locWeight κ w x ≤
-      (B * S) ^ 2 * Real.exp (-κ * (R - 2)) * (R ^ d * V) := by
-    have hzero : ∀ x ∉ ball w R,
-        ‖conjWirtingerDeriv F x‖ ^ 2 * Real.exp (-2 * φ x) * locWeight κ w x = 0 := fun x hx ↦ by
-      have h0 : fderiv ℝ χ x = 0 := by
-        by_contra h
-        exact hx (by rw [mem_ball, dist_eq_norm]; exact (hχd x h).2)
-      have h3 := hdbar x
-      rw [h0, norm_zero, zero_mul] at h3
-      rw [le_antisymm h3 (norm_nonneg _), zero_pow two_ne_zero, zero_mul, zero_mul]
-    rw [← setIntegral_eq_integral_of_forall_compl_eq_zero hzero]
-    refine (Real.le_norm_self _).trans ?_
-    refine (norm_setIntegral_le_of_norm_le_const (μ := volume) (s := ball w R)
-      (C := (B * S) ^ 2 * Real.exp (-κ * (R - 2))) measure_ball_lt_top fun x hx ↦ ?_).trans_eq
-      (by rw [volume_real_ball_eq_pow_mul w (by linarith : (0 : ℝ) < R), ← hd, ← hV])
-    rw [Real.norm_of_nonneg (mul_nonneg (by positivity) (locWeight_nonneg _ _ _))]
-    by_cases h0 : fderiv ℝ χ x = 0
-    · have h3 := hdbar x
-      rw [h0, norm_zero, zero_mul] at h3
-      rw [le_antisymm h3 (norm_nonneg _), zero_pow two_ne_zero, zero_mul, zero_mul]
-      positivity
-    have h3 : ‖conjWirtingerDeriv F x‖ * Real.exp (-φ x) ≤ B * S := by
-      refine (mul_le_mul_of_nonneg_right ((hdbar x).trans
-        (mul_le_mul_of_nonneg_right (hχB x) (norm_nonneg _))) (Real.exp_nonneg _)).trans ?_
-      rw [mul_assoc]
-      exact mul_le_mul_of_nonneg_left (hS x hx) hB.le
-    have h4 : Real.exp (-2 * φ x) = Real.exp (-φ x) ^ 2 := by
-      rw [← Real.exp_natCast_mul]; ring_nf
-    rw [h4, ← mul_pow]
-    exact mul_le_mul (pow_le_pow_left₀ (by positivity) h3 2) (locWeight_le hκ.le (hχd x h0).1)
-      (locWeight_nonneg _ _ _) (by positivity)
   have h3 : ‖f w - ∫ x in ball w R, (χ x : ℂ) * G x‖ * Real.exp (-φ w)
-      ≤ E₁ * S * Real.exp (-c * R) := by
-    refine le_of_pow_le_pow_left₀ two_ne_zero (by positivity) (h1.trans ?_)
-    have h4 := hpow₁ R (by linarith)
-    have h5 : Real.exp (-κ * (R - 2))
-        = Real.exp (κ * 2) * Real.exp (-(κ / 2) * R) * Real.exp (-(κ / 4) * R) ^ 2 := by
-      rw [← Real.exp_natCast_mul, ← Real.exp_add, ← Real.exp_add]; ring_nf
-    have h6 : Real.exp (-(κ / 4) * R) ≤ Real.exp (-c * R) := by
-      refine Real.exp_le_exp.2 (mul_le_mul_of_nonneg_right (neg_le_neg ?_) (by linarith))
-      exact min_le_left _ _
-    calc C₀ * ∫ x, ‖conjWirtingerDeriv F x‖ ^ 2 * Real.exp (-2 * φ x) * locWeight κ w x
-        ≤ C₀ * ((B * S) ^ 2 * Real.exp (-κ * (R - 2)) * (R ^ d * V)) :=
-          mul_le_mul_of_nonneg_left h2 hC₀.le
-      _ = C₀ * B ^ 2 * V * (R ^ d * Real.exp (-(κ / 2) * R)) * Real.exp (κ * 2) * S ^ 2 *
-            Real.exp (-(κ / 4) * R) ^ 2 := by rw [h5]; ring
-      _ ≤ C₀ * B ^ 2 * V * P₁ * Real.exp (κ * 2) * S ^ 2 * Real.exp (-c * R) ^ 2 := by
-          gcongr
-      _ = (E₁ * S * Real.exp (-c * R)) ^ 2 := by
-          rw [mul_pow, mul_pow, hE₁, Real.sq_sqrt (by positivity)]
+      ≤ E₁ * S * Real.exp (-c * R) :=
+    norm_sub_setIntegral_cutoff_le hκ hC₀ hB hP₁ (min_le_left _ _) hlarge hS0
+      (hpow₁ R (by linarith)) (hkey φ hφ · · · w) hf hS hχs hχ1 hχsupp hχB hχd
   -- the error made in replacing the cut-off by the ball
   have h4 : ‖∫ x in ball w R, ((χ x : ℂ) - 1) * G x‖ * Real.exp (-φ w)
       ≤ E₂ * S * Real.exp (-c * R) := by
-    refine (hint _ (S * (C₁ * Real.exp (-c₁ * (R - 2)))) fun x hx ↦ ?_).trans ?_
-    · by_cases hfar : ‖x - w‖ ≤ R - 2
-      · rw [hχ1 x hfar, ofReal_one, sub_self, zero_mul, norm_zero, zero_mul]
-        positivity
-      have h5 : ‖(χ x : ℂ) - 1‖ ≤ 1 := by
-        rw [← ofReal_one, ← ofReal_sub, Complex.norm_real, Real.norm_eq_abs, abs_le]
-        constructor <;> linarith [(hχI x).1, (hχI x).2]
-      rw [norm_mul, mul_assoc]
-      refine (mul_le_of_le_one_left (by positivity) h5).trans ((hGb x hx).trans ?_)
-      refine mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left (Real.exp_le_exp.2 ?_) hC₁.le) hS0
-      exact mul_le_mul_of_nonpos_left (not_le.1 hfar).le (neg_nonpos.2 hc₁.le)
+    refine (norm_setIntegral_cutoff_sub_one_le (by linarith : (0 : ℝ) < R) (Real.exp_pos _) hS0
+      hC₁.le hc₁.le hGb hχI hχ1).trans ?_
     have h5 := hpow₂ R (by linarith)
     have h6 : Real.exp (-c₁ * (R - 2))
         = Real.exp (c₁ * 2) * Real.exp (-(c₁ / 2) * R) * Real.exp (-(c₁ / 2) * R) := by

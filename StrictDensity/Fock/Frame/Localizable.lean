@@ -6,6 +6,8 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import StrictDensity.Fock.Frame.Basic
+public import StrictDensity.Abstract.Frame
+public import StrictDensity.Abstract.WeakSets
 
 /-!
 # The localized frame of a weighted Fock space
@@ -33,17 +35,14 @@ variable {n : ℕ} {m M : ℝ} {φ : Cn n → ℝ} {Λ : Set (Cn n)}
 
 /-! ### The frame of normalized kernels -/
 
-/-- A function with small oscillation is controlled by its values on a fine net. -/
-theorem lintegral_sq_le_of_oscillation {Γ : Set (Cn n)} [Countable Γ] {δ : ℝ}
-    (hnet : ∀ z : Cn n, ∃ b ∈ Γ, dist z b < δ) {h : Cn n → ℝ≥0∞} (hhm : Measurable h)
-    (hfin : ∫⁻ z, h z ^ 2 ≠ ∞) {e : ℝ≥0∞} (he : e * volume (ball (0 : Cn n) 1) ≤ 2⁻¹)
-    (hosc : ∀ z w : Cn n, dist z w ≤ δ → h z ≤ h w + e * ∫⁻ x in ball z 1, h x) :
-    ∫⁻ z, h z ^ 2 ≤ 4 * volume (ball (0 : Cn n) δ) * ∑' γ : Γ, h γ ^ 2 := by
+/-- The squares of the integrals over the unit balls are controlled by the square of the
+function (Cauchy–Schwarz and Fubini). -/
+private lemma lintegral_sq_setLIntegral_ball_le {h : Cn n → ℝ≥0∞} (hhm : Measurable h) :
+    ∫⁻ z, (∫⁻ x in ball z 1, h x) ^ 2 ≤
+      volume (ball (0 : Cn n) 1) ^ 2 * ∫⁻ x, h x ^ 2 := by
   set V₁ : ℝ≥0∞ := volume (ball (0 : Cn n) 1) with hV₁
-  have hV₁t : V₁ ≠ ∞ := measure_ball_lt_top.ne
-  set V : ℝ≥0∞ := volume (ball (0 : Cn n) δ)
-  set S : ℝ≥0∞ := ∑' γ : Γ, h γ ^ 2
-  set I : Cn n → ℝ≥0∞ := fun z ↦ ∫⁻ x in ball z 1, h x with hI
+  have : V₁ ≠ ∞ := measure_ball_lt_top.ne
+  set I : Cn n → ℝ≥0∞ := fun z ↦ ∫⁻ x in ball z 1, h x
   have hcell : ∀ z : Cn n, I z ^ 2 ≤ V₁ * ∫⁻ x in ball z 1, h x ^ 2 := by
     intro z
     have hH := ENNReal.lintegral_mul_le_Lp_mul_Lq (volume.restrict (ball z 1))
@@ -81,9 +80,21 @@ theorem lintegral_sq_le_of_oscillation {Γ : Set (Cn n)} [Countable Γ] {δ : �
       ← lintegral_const_mul _ (hhm.pow_const 2)]
     refine lintegral_congr fun x ↦ ?_
     rw [lintegral_indicator_const measurableSet_ball, Measure.addHaar_ball_center, mul_comm]
-  have hI2 : ∫⁻ z, I z ^ 2 ≤ V₁ ^ 2 * ∫⁻ x, h x ^ 2 := by
-    refine (lintegral_mono hcell).trans_eq ?_
-    rw [lintegral_const_mul' _ _ hV₁t, hfub, ← mul_assoc, sq]
+  refine (lintegral_mono hcell).trans_eq ?_
+  rw [lintegral_const_mul' _ _ this, hfub, ← mul_assoc, sq]
+
+/-- A function with small oscillation is controlled by its values on a fine net. -/
+theorem lintegral_sq_le_of_oscillation {Γ : Set (Cn n)} [Countable Γ] {δ : ℝ}
+    (hnet : ∀ z : Cn n, ∃ b ∈ Γ, dist z b < δ) {h : Cn n → ℝ≥0∞} (hhm : Measurable h)
+    (hfin : ∫⁻ z, h z ^ 2 ≠ ∞) {e : ℝ≥0∞} (he : e * volume (ball (0 : Cn n) 1) ≤ 2⁻¹)
+    (hosc : ∀ z w : Cn n, dist z w ≤ δ → h z ≤ h w + e * ∫⁻ x in ball z 1, h x) :
+    ∫⁻ z, h z ^ 2 ≤ 4 * volume (ball (0 : Cn n) δ) * ∑' γ : Γ, h γ ^ 2 := by
+  set V₁ : ℝ≥0∞ := volume (ball (0 : Cn n) 1)
+  set V : ℝ≥0∞ := volume (ball (0 : Cn n) δ)
+  set S : ℝ≥0∞ := ∑' γ : Γ, h γ ^ 2
+  set I : Cn n → ℝ≥0∞ := fun z ↦ ∫⁻ x in ball z 1, h x with hI
+  have hI2 : ∫⁻ z, I z ^ 2 ≤ V₁ ^ 2 * ∫⁻ x, h x ^ 2 :=
+    lintegral_sq_setLIntegral_ball_le hhm
   obtain ⟨enc, henc⟩ := Countable.exists_injective_nat Γ
   set Q : Γ → Set (Cn n) := fun γ ↦
     ball (γ : Cn n) δ \ ⋃ γ' : Γ, ⋃ (_ : enc γ' < enc γ), ball (γ' : Cn n) δ

@@ -8,6 +8,7 @@ module
 public import StrictDensity.Fock.KernelDecay
 public import StrictDensity.Fock.SizeControl
 public import TauCeti.Topology.ContinuousMap.Ascoli
+import TauCeti.Topology.UniformSpace.LocallyUniformConvergence
 
 /-!
 # Compactness of weights and continuity of the kernel
@@ -35,11 +36,6 @@ namespace SD
 open FH
 
 variable {n : ℕ}
-
-private lemma tendsto_of_locallyUniformly {α β : Type*} [TopologicalSpace α] [UniformSpace β]
-    {F : ℕ → α → β} {f : α → β} (h : TendstoLocallyUniformly F f atTop) (a : α) :
-    Tendsto (fun j ↦ F j a) atTop (𝓝 (f a)) :=
-  (tendstoLocallyUniformlyOn_univ.2 h).tendsto_at (mem_univ a)
 
 /-- A locally uniform limit of continuous weights is bounded on compact sets, uniformly. -/
 private lemma exists_bound_of_tendsto {φ : ℕ → Cn n → ℝ} (hφ : ∀ j, Continuous (φ j))
@@ -73,18 +69,11 @@ private lemma tendsto_integral_mul_levi {φ : ℕ → Cn n → ℝ} (hφ : ∀ j
   have hψ : Continuous ψ := h.continuous (Frequently.of_forall hφ)
   have hl : Continuous fun z ↦ levi χ z v :=
     continuous_levi (hχ.contDiff.of_le (WithTop.coe_le_coe.2 le_top)) v
-  have h0 : ∀ z ∉ tsupport χ, levi χ z v = 0 := fun z hz ↦ by
-    have he := (notMem_tsupport_iff_eventuallyEq.1 hz).fderiv (𝕜 := ℝ)
-    have h2 : fderiv ℝ (fderiv ℝ χ) z = 0 := by
-      rw [he.fderiv_eq]
-      have h3 : fderiv ℝ (0 : Cn n → ℝ) = 0 := fderiv_zero
-      rw [h3, fderiv_zero]
-      rfl
-    simp [levi, h2]
+  have h0 : ∀ z ∉ tsupport χ, levi χ z v = 0 := fun z hz ↦ levi_eq_zero_of_notMem_tsupport hz
   refine tendsto_integral_filter_of_dominated_convergence
     (fun z ↦ (|ψ z| + 1) * |levi χ z v|)
     (Eventually.of_forall fun j ↦ ((hφ j).mul hl).aestronglyMeasurable) ?_ ?_
-    (Eventually.of_forall fun z ↦ (tendsto_of_locallyUniformly h z).mul_const _)
+    (Eventually.of_forall fun z ↦ (h.tendsto_at z).mul_const _)
   · have hu := Metric.tendstoUniformlyOn_iff.1
       (tendstoLocallyUniformly_iff_forall_isCompact.1 h _ hχ.hasCompactSupport) 1 one_pos
     filter_upwards [hu] with j hj
@@ -140,12 +129,6 @@ theorem exists_subseq_weight {m M : ℝ} {φ : ℕ → Cn n → ℝ} (hφ : ∀ 
   rw [tendstoLocallyUniformlyOn_univ] at hψ
   exact ⟨k, ψ, hk, isWeight_of_tendsto (fun j ↦ hu (k j)) hψ, hψ⟩
 
-private lemma volume_real_ball_eq (x : Cn n) {R : ℝ} (hR : 0 < R) :
-    volume.real (ball x R) =
-      R ^ Module.finrank ℝ (Cn n) * volume.real (ball (0 : Cn n) 1) := by
-  rw [measureReal_def, Measure.addHaar_ball_of_pos volume x hR, ENNReal.toReal_mul,
-    ENNReal.toReal_ofReal (pow_nonneg hR.le _), measureReal_def]
-
 /-- The difference of the integrals over two balls of a function that decays exponentially away
 from both centres. -/
 private lemma norm_setIntegral_ball_sub_le {g : Cn n → ℂ} (hg : Continuous g) {z w : Cn n}
@@ -170,7 +153,7 @@ private lemma norm_setIntegral_ball_sub_le {g : Cn n → ℂ} (hg : Continuous g
       refine (h ζ (hsub hζ.1)).trans (mul_le_mul_of_nonneg_left (Real.exp_le_exp.2 ?_) hA)
       exact mul_le_mul_of_nonpos_left (hfar ζ hζ.2) (neg_nonpos.2 hc)
     refine h1.trans (mul_le_mul_of_nonneg_left ?_ (mul_nonneg hA (Real.exp_nonneg _)))
-    rw [← volume_real_ball_eq x hR]
+    rw [← Measure.addHaar_real_ball_of_pos volume x hR]
     exact measureReal_mono sdiff_subset measure_ball_lt_top.ne
   have h1 := key z w subset_union_left fun ζ hζ ↦ by
     rw [mem_ball, dist_eq_norm, not_lt] at hζ
@@ -184,6 +167,200 @@ private lemma norm_setIntegral_ball_sub_le {g : Cn n → ℂ} (hg : Continuous g
   rw [← e1, ← e2, add_sub_add_left_eq_sub]
   refine (norm_sub_le _ _).trans ((add_le_add h1 h2).trans_eq ?_)
   ring
+
+/-- The reproducing formula on a ball for the weight `χ`, applied to a kernel of the weight
+`θ`. -/
+private lemma norm_fockKernel_sub_setIntegral_le {m M : ℝ} {χ θ : Cn n → ℝ}
+    (hθ : IsWeight m M θ) {c₁ C₁ c₂ C₂ B R : ℝ} (hC₁ : 0 ≤ C₁) (hC₂ : 0 ≤ C₂) {a b : Cn n}
+    (hK : ∀ x, ‖fockKernel θ x b‖ ≤ C₁ * Real.exp (-c₁ * ‖x - b‖) * Real.exp (θ x + θ b))
+    (hc₁ : 0 ≤ c₁)
+    (hrep : ∀ f : Cn n → ℂ, Differentiable ℂ f → ∀ (w : Cn n) (R S : ℝ), 2 ≤ R →
+      (∀ z ∈ ball w R, ‖f z‖ * Real.exp (-χ z) ≤ S) →
+        ‖f w - ∫ z in ball w R, f z * conj (fockKernel χ z w) * (Real.exp (-2 * χ z) : ℂ)‖ *
+          Real.exp (-χ w) ≤ C₂ * S * Real.exp (-c₂ * R))
+    (hR : 2 ≤ R) (hθχ : ∀ x ∈ ball a R, θ x + θ b - χ x ≤ B + 2) (ha : χ a ≤ B + 1) :
+    ‖fockKernel θ a b - ∫ x in ball a R,
+        fockKernel θ x b * conj (fockKernel χ x a) * (Real.exp (-2 * χ x) : ℂ)‖ ≤
+      C₂ * (C₁ * Real.exp (B + 2)) * Real.exp (B + 1) * Real.exp (-c₂ * R) := by
+  have h2 := hrep (fun x ↦ fockKernel θ x b) (differentiable_fockKernel hθ b) a R
+    (C₁ * Real.exp (B + 2)) hR fun x hx ↦ by
+      refine (mul_le_mul_of_nonneg_right (hK x) (Real.exp_nonneg _)).trans ?_
+      rw [mul_assoc, ← Real.exp_add, mul_assoc, ← Real.exp_add]
+      refine mul_le_mul_of_nonneg_left (Real.exp_le_exp.2 ?_) hC₁
+      have h4 : 0 ≤ c₁ * ‖x - b‖ := mul_nonneg hc₁ (norm_nonneg _)
+      linarith [hθχ x hx]
+  have h5 := mul_le_mul_of_nonneg_right h2 (Real.exp_nonneg (χ a))
+  rw [mul_assoc, ← Real.exp_add, neg_add_cancel, Real.exp_zero, mul_one] at h5
+  refine h5.trans ?_
+  rw [mul_right_comm _ (Real.exp (-c₂ * R))]
+  exact mul_le_mul_of_nonneg_right
+    (mul_le_mul_of_nonneg_left (Real.exp_le_exp.2 ha) (by positivity)) (Real.exp_nonneg _)
+
+/-- The product of two kernels with exponential decay, weighted by the second weight. -/
+private lemma norm_mul_conj_mul_exp_le {k₁ k₂ : ℂ} {C d₁ d₂ px pw qx qz B : ℝ} (hC : 0 ≤ C)
+    (h₁ : ‖k₁‖ ≤ C * Real.exp (-d₁) * Real.exp (px + pw))
+    (h₂ : ‖k₂‖ ≤ C * Real.exp (-d₂) * Real.exp (qx + qz))
+    (hx : px - qx ≤ 1) (hw : pw ≤ B + 1) (hz : qz ≤ B) :
+    ‖k₁ * conj k₂ * (Real.exp (-2 * qx) : ℂ)‖ ≤
+      C ^ 2 * Real.exp (2 * B + 2) * Real.exp (-(d₂ + d₁)) := by
+  rw [norm_mul_ofReal_exp, norm_mul, RCLike.norm_conj]
+  refine (mul_le_mul_of_nonneg_right (mul_le_mul h₁ h₂ (norm_nonneg _) (by positivity))
+    (Real.exp_nonneg _)).trans ?_
+  have he : C * Real.exp (-d₁) * Real.exp (px + pw) * (C * Real.exp (-d₂) * Real.exp (qx + qz)) *
+        Real.exp (-2 * qx) =
+      C ^ 2 * Real.exp ((px - qx) + pw + qz) * Real.exp (-(d₂ + d₁)) := by
+    have : Real.exp (-d₁) * Real.exp (px + pw) * Real.exp (-d₂) * Real.exp (qx + qz) *
+          Real.exp (-2 * qx) =
+        Real.exp ((px - qx) + pw + qz) * Real.exp (-(d₂ + d₁)) := by
+      simp only [← Real.exp_add]
+      congr 1
+      ring
+    linear_combination C ^ 2 * this
+  rw [he]
+  refine mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left (Real.exp_le_exp.2 ?_)
+    (sq_nonneg _)) (Real.exp_nonneg _)
+  linarith
+
+/-- The integrals over a ball of `F e^{-2ψ}` and `F e^{-2φ}` are close if `φ` and `ψ` are. -/
+private lemma norm_setIntegral_mul_exp_sub_le {F : Cn n → ℂ} (hF : Continuous F)
+    {φ ψ : Cn n → ℝ} (hφ : Continuous φ) (hψ : Continuous ψ) {w : Cn n} {R A η : ℝ} (hR : 0 < R)
+    (hA : 0 ≤ A) (hb : ∀ x ∈ ball w R, ‖F x * (Real.exp (-2 * ψ x) : ℂ)‖ ≤ A)
+    (hη : ∀ x ∈ ball w R, |φ x - ψ x| ≤ η) :
+    ‖(∫ x in ball w R, F x * (Real.exp (-2 * ψ x) : ℂ)) -
+        ∫ x in ball w R, F x * (Real.exp (-2 * φ x) : ℂ)‖ ≤
+      A * (Real.exp (2 * η) - 1) *
+        (R ^ Module.finrank ℝ (Cn n) * volume.real (ball (0 : Cn n) 1)) := by
+  have hint : ∀ χ : Cn n → ℝ, Continuous χ →
+      IntegrableOn (fun x ↦ F x * (Real.exp (-2 * χ x) : ℂ)) (ball w R) := fun χ hχ ↦
+    ((hF.mul (continuous_ofReal.comp (Real.continuous_exp.comp
+      (continuous_const.mul hχ)))).continuousOn.integrableOn_compact
+        (isCompact_closedBall w R)).mono_set ball_subset_closedBall
+  rw [← integral_sub (hint ψ hψ) (hint φ hφ), ← Measure.addHaar_real_ball_of_pos volume w hR]
+  refine norm_setIntegral_le_of_norm_le_const measure_ball_lt_top fun x hx ↦ ?_
+  have he : F x * (Real.exp (-2 * ψ x) : ℂ) - F x * (Real.exp (-2 * φ x) : ℂ) =
+      F x * (Real.exp (-2 * ψ x) : ℂ) * ((1 - Real.exp (2 * (ψ x - φ x)) : ℝ) : ℂ) := by
+    have : Real.exp (-2 * φ x) = Real.exp (-2 * ψ x) * Real.exp (2 * (ψ x - φ x)) := by
+      rw [← Real.exp_add]; congr 1; ring
+    rw [this]
+    push_cast
+    ring
+  rw [he, norm_mul, Complex.norm_real, Real.norm_eq_abs]
+  refine mul_le_mul (hb x hx) ?_ (abs_nonneg _) hA
+  have h5 := abs_le.1 (hη x hx)
+  have h6 : Real.exp (2 * (ψ x - φ x)) ≤ Real.exp (2 * η) :=
+    Real.exp_le_exp.2 (by linarith [h5.1])
+  have h7 : Real.exp (-(2 * η)) ≤ Real.exp (2 * (ψ x - φ x)) :=
+    Real.exp_le_exp.2 (by linarith [h5.2])
+  have h8 : 2 ≤ Real.exp (2 * η) + Real.exp (-(2 * η)) := by
+    have := Real.one_le_cosh (2 * η)
+    rw [Real.cosh_eq] at this
+    linarith
+  rw [abs_le]
+  constructor <;> linarith
+
+/-- The kernels of two weights that are `η`-close on a large ball are close: both are integrals
+of the same product over balls of radius `R`, by the approximate reproducing formula. -/
+private lemma norm_fockKernel_sub_le_of_close {m M : ℝ} {χ θ : Cn n → ℝ} (hχ : IsWeight m M χ)
+    (hθ : IsWeight m M θ) {c₁ C₁ c₂ C₂ B η ρ R : ℝ} (hc₁ : 0 ≤ c₁) (hC₁ : 0 < C₁)
+    (hC₂ : 0 < C₂)
+    (hKχ : ∀ a b, ‖fockKernel χ a b‖ ≤ C₁ * Real.exp (-c₁ * ‖a - b‖) * Real.exp (χ a + χ b))
+    (hKθ : ∀ a b, ‖fockKernel θ a b‖ ≤ C₁ * Real.exp (-c₁ * ‖a - b‖) * Real.exp (θ a + θ b))
+    (hrepχ : ∀ f : Cn n → ℂ, Differentiable ℂ f → ∀ (w : Cn n) (R S : ℝ), 2 ≤ R →
+      (∀ z ∈ ball w R, ‖f z‖ * Real.exp (-χ z) ≤ S) →
+        ‖f w - ∫ z in ball w R, f z * conj (fockKernel χ z w) * (Real.exp (-2 * χ z) : ℂ)‖ *
+          Real.exp (-χ w) ≤ C₂ * S * Real.exp (-c₂ * R))
+    (hrepθ : ∀ f : Cn n → ℂ, Differentiable ℂ f → ∀ (w : Cn n) (R S : ℝ), 2 ≤ R →
+      (∀ z ∈ ball w R, ‖f z‖ * Real.exp (-θ z) ≤ S) →
+        ‖f w - ∫ z in ball w R, f z * conj (fockKernel θ z w) * (Real.exp (-2 * θ z) : ℂ)‖ *
+          Real.exp (-θ w) ≤ C₂ * S * Real.exp (-c₂ * R))
+    (hR2 : 2 ≤ R) (hη : η ∈ Ioc (0 : ℝ) 1)
+    (hclose : ∀ x : Cn n, ‖x‖ ≤ ρ + R → |θ x - χ x| ≤ η) {z w : Cn n} (hz : ‖z‖ ≤ ρ)
+    (hw : ‖w‖ ≤ ρ) (hχz : |χ z| ≤ B) (hχw : |χ w| ≤ B) :
+    ‖fockKernel θ z w - fockKernel χ z w‖ ≤
+      2 * (C₂ * (C₁ * Real.exp (B + 2)) * Real.exp (B + 1)) * Real.exp (-c₂ * R) +
+        2 * (C₁ ^ 2 * Real.exp (2 * B + 2)) * volume.real (ball (0 : Cn n) 1) *
+          (R ^ Module.finrank ℝ (Cn n) * Real.exp (-c₁ * R)) +
+        C₁ ^ 2 * Real.exp (2 * B + 2) * (Real.exp (2 * η) - 1) *
+          (R ^ Module.finrank ℝ (Cn n) * volume.real (ball (0 : Cn n) 1)) := by
+  set V := volume.real (ball (0 : Cn n) 1)
+  set d := Module.finrank ℝ (Cn n)
+  set A := C₂ * (C₁ * Real.exp (B + 2)) * Real.exp (B + 1)
+  set M₀ := C₁ ^ 2 * Real.exp (2 * B + 2)
+  have hM₀0 : 0 ≤ M₀ := by positivity
+  have hR0 : 0 < R := by linarith
+  have hnear : ∀ a : Cn n, ‖a‖ ≤ ρ → ∀ x ∈ ball a R, |θ x - χ x| ≤ η := fun a ha x hx ↦ by
+    refine hclose x ((norm_le_norm_add_norm_sub' x a).trans (add_le_add ha ?_))
+    rw [← dist_eq_norm]
+    exact (mem_ball.1 hx).le
+  have hφw : θ w ≤ B + 1 := by
+    have h1 := (abs_le.1 (hclose w (by linarith))).2
+    have h2 := (abs_le.1 hχw).2
+    linarith [hη.2]
+  set F : Cn n → ℂ := fun ζ ↦ fockKernel (θ) ζ w * conj (fockKernel χ ζ z) with hF
+  have hFc : Continuous F :=
+    (differentiable_fockKernel hθ w).continuous.mul
+      (continuous_conj.comp (differentiable_fockKernel hχ z).continuous)
+  have hec : ∀ χ : Cn n → ℝ, Continuous χ → Continuous fun ζ ↦ F ζ * (Real.exp (-2 * χ ζ) : ℂ) :=
+    fun χ hχ ↦ hFc.mul (continuous_ofReal.comp
+      (Real.continuous_exp.comp (continuous_const.mul hχ)))
+  -- the reproducing formula of `χ` applied to the kernel of `θ`
+  have h1 : ‖fockKernel (θ) z w - ∫ ζ in ball z R, F ζ * (Real.exp (-2 * χ ζ) : ℂ)‖ ≤
+      A * Real.exp (-c₂ * R) :=
+    norm_fockKernel_sub_setIntegral_le hθ hC₁.le hC₂.le (fun x ↦ hKθ x w) hc₁
+      hrepχ hR2 (fun x hx ↦ by
+        linarith [(abs_le.1 (hnear z hz x hx)).2, hη.2]) (by linarith [(abs_le.1 hχz).2])
+  -- the reproducing formula of `θ` applied to the kernel of `χ`
+  have h2 : ‖fockKernel χ z w - ∫ ζ in ball w R, F ζ * (Real.exp (-2 * θ ζ) : ℂ)‖ ≤
+      A * Real.exp (-c₂ * R) := by
+    have h3 : ‖fockKernel χ w z - ∫ ζ in ball w R, fockKernel χ ζ z *
+          conj (fockKernel (θ) ζ w) * (Real.exp (-2 * θ ζ) : ℂ)‖ ≤
+        A * Real.exp (-c₂ * R) :=
+      norm_fockKernel_sub_setIntegral_le hχ hC₁.le hC₂.le (fun x ↦ hKχ x z) hc₁
+        hrepθ hR2 (fun x hx ↦ by
+          linarith [(abs_le.1 (hnear w hw x hx)).1, hη.2, (abs_le.1 hχz).2]) hφw
+    have h7 : conj (fockKernel χ w z - ∫ ζ in ball w R, fockKernel χ ζ z *
+          conj (fockKernel (θ) ζ w) * (Real.exp (-2 * θ ζ) : ℂ)) =
+        fockKernel χ z w - ∫ ζ in ball w R, F ζ * (Real.exp (-2 * θ ζ) : ℂ) := by
+      rw [map_sub, ← integral_conj, ← fockKernel_conj hχ w z]
+      congr 1
+      refine integral_congr_ae (Eventually.of_forall fun ζ ↦ ?_)
+      simp only [hF, map_mul, conj_conj, conj_ofReal]
+      ring
+    rwa [← h7, RCLike.norm_conj]
+  -- the two integrals are close
+  have hbound : ∀ x ∈ closedBall (0 : Cn n) (ρ + R),
+      ‖F x * (Real.exp (-2 * χ x) : ℂ)‖ ≤ M₀ * Real.exp (-c₁ * (‖x - z‖ + ‖x - w‖)) := by
+    intro x hx
+    have hx' := (abs_le.1 (hclose x (mem_closedBall_zero_iff.1 hx))).2
+    refine (norm_mul_conj_mul_exp_le (B := B) (d₁ := c₁ * ‖x - w‖) (d₂ := c₁ * ‖x - z‖) hC₁.le
+      (by simpa only [neg_mul] using hKθ x w)
+      (by simpa only [neg_mul] using hKχ x z) (by linarith [hη.2]) hφw
+      (le_of_abs_le hχz)).trans_eq ?_
+    rw [← mul_add, neg_mul]
+  have hsub : ∀ a : Cn n, ‖a‖ ≤ ρ → ball a R ⊆ closedBall (0 : Cn n) (ρ + R) := fun a ha ↦
+    ball_subset_closedBall.trans (closedBall_subset_closedBall' (by
+      rw [dist_zero_right]; linarith))
+  have h3 := norm_setIntegral_ball_sub_le (hec χ hχ.continuous) (z := z) (w := w) hR0 hc₁ hM₀0
+    fun x hx ↦ hbound x (hx.elim (fun hx ↦ hsub z hz hx) fun hx ↦ hsub w hw hx)
+  have h4 : ‖(∫ ζ in ball w R, F ζ * (Real.exp (-2 * χ ζ) : ℂ)) -
+      ∫ ζ in ball w R, F ζ * (Real.exp (-2 * θ ζ) : ℂ)‖ ≤
+        M₀ * (Real.exp (2 * η) - 1) * (R ^ d * V) :=
+    norm_setIntegral_mul_exp_sub_le hFc hθ.continuous hχ.continuous hR0 hM₀0
+      (fun x hx ↦ (hbound x (hsub w hw hx)).trans (mul_le_of_le_one_right hM₀0
+        (Real.exp_le_one_iff.2 (mul_nonpos_of_nonpos_of_nonneg (neg_nonpos.2 hc₁)
+          (add_nonneg (norm_nonneg _) (norm_nonneg _))))))
+      (hnear w hw)
+  have h5 := norm_sub_le_norm_sub_add_norm_sub (fockKernel (θ) z w)
+    (∫ ζ in ball z R, F ζ * (Real.exp (-2 * χ ζ) : ℂ)) (fockKernel χ z w)
+  have h6 := norm_sub_le_norm_sub_add_norm_sub
+    (∫ ζ in ball z R, F ζ * (Real.exp (-2 * χ ζ) : ℂ))
+    (∫ ζ in ball w R, F ζ * (Real.exp (-2 * χ ζ) : ℂ)) (fockKernel χ z w)
+  have h7 := norm_sub_le_norm_sub_add_norm_sub
+    (∫ ζ in ball w R, F ζ * (Real.exp (-2 * χ ζ) : ℂ))
+    (∫ ζ in ball w R, F ζ * (Real.exp (-2 * θ ζ) : ℂ)) (fockKernel χ z w)
+  rw [norm_sub_rev (∫ ζ in ball w R, F ζ * (Real.exp (-2 * θ ζ) : ℂ))] at h7
+  linarith [show 2 * M₀ * Real.exp (-c₁ * R) * (R ^ d * V) =
+    2 * M₀ * V * (R ^ d * Real.exp (-c₁ * R)) by ring]
 
 /-- The second part of **Proposition 4.1**: the kernel depends continuously on the weight. -/
 theorem tendsto_fockKernel {m M : ℝ} {φ : ℕ → Cn n → ℝ} (hφ : ∀ j, IsWeight m M (φ j))
@@ -208,9 +385,8 @@ theorem tendsto_fockKernel {m M : ℝ} {φ : ℕ → Cn n → ℝ} (hφ : ∀ j,
   intro ε hε
   set V := volume.real (ball (0 : Cn n) 1)
   set d := Module.finrank ℝ (Cn n)
-  set A := C₂ * (C₁ * Real.exp (B + 2)) * Real.exp (B + 1) with hA
-  set M₀ := C₁ ^ 2 * Real.exp (2 * B + 2) with hM₀
-  have hM₀0 : 0 ≤ M₀ := by positivity
+  set A := C₂ * (C₁ * Real.exp (B + 2)) * Real.exp (B + 1)
+  set M₀ := C₁ ^ 2 * Real.exp (2 * B + 2)
   -- first the radius
   have hlim : Tendsto (fun R : ℝ ↦ 2 * A * Real.exp (-c₂ * R) +
       2 * M₀ * V * (R ^ (d : ℝ) * Real.exp (-c₁ * R))) atTop (𝓝 (2 * A * 0 + 2 * M₀ * V * 0)) := by
@@ -222,7 +398,7 @@ theorem tendsto_fockKernel {m M : ℝ} {φ : ℕ → Cn n → ℝ} (hφ : ∀ j,
   obtain ⟨R, hRlt, hR2⟩ := ((hlim.eventually_lt_const (half_pos hε)).and
     (eventually_ge_atTop (2 : ℝ))).exists
   rw [Real.rpow_natCast] at hRlt
-  have hR0 : 0 < R := by linarith
+  have : 0 < R := by linarith
   -- then the closeness of the weights
   have hlim2 : Tendsto (fun η : ℝ ↦ M₀ * (Real.exp (2 * η) - 1) * (R ^ d * V)) (𝓝 0)
       (𝓝 (M₀ * (Real.exp (2 * 0) - 1) * (R ^ d * V))) :=
@@ -240,146 +416,15 @@ theorem tendsto_fockKernel {m M : ℝ} {φ : ℕ → Cn n → ℝ} (hφ : ∀ j,
   have hq' := mem_closedBall_zero_iff.1 (hρ hq)
   have hz : ‖z‖ ≤ ρ := (norm_fst_le (z, w)).trans hq'
   have hw : ‖w‖ ≤ ρ := (norm_snd_le (z, w)).trans hq'
-  have hclose : ∀ x : Cn n, ‖x‖ ≤ ρ + R → |φ j x - ψ x| ≤ η := fun x hx ↦ by
+  have hu' : ∀ x : Cn n, ‖x‖ ≤ ρ + R → |φ j x - ψ x| ≤ η := fun x hx ↦ by
     have h1 := hj x (mem_closedBall_zero_iff.2 hx)
     rw [Real.dist_eq, abs_sub_comm] at h1
     exact h1.le
-  have hnear : ∀ a : Cn n, ‖a‖ ≤ ρ → ∀ x ∈ ball a R, |φ j x - ψ x| ≤ η := fun a ha x hx ↦ by
-    refine hclose x ((norm_le_norm_add_norm_sub' x a).trans (add_le_add ha ?_))
-    rw [← dist_eq_norm]
-    exact (mem_ball.1 hx).le
-  have hψz : |ψ z| ≤ B := hB z (mem_closedBall_zero_iff.2 hz)
-  have hψw : |ψ w| ≤ B := hB w (mem_closedBall_zero_iff.2 hw)
-  have hφw : φ j w ≤ B + 1 := by
-    have h1 := (abs_le.1 (hclose w (by linarith))).2
-    have h2 := (abs_le.1 hψw).2
-    linarith [hη.2]
-  set F : Cn n → ℂ := fun ζ ↦ fockKernel (φ j) ζ w * conj (fockKernel ψ ζ z) with hF
-  have hFc : Continuous F :=
-    (differentiable_fockKernel (hφ j) w).continuous.mul
-      (continuous_conj.comp (differentiable_fockKernel hψ z).continuous)
-  have hec : ∀ χ : Cn n → ℝ, Continuous χ → Continuous fun ζ ↦ F ζ * (Real.exp (-2 * χ ζ) : ℂ) :=
-    fun χ hχ ↦ hFc.mul (continuous_ofReal.comp
-      (Real.continuous_exp.comp (continuous_const.mul hχ)))
-  -- the reproducing formula of `ψ` applied to the kernel of `φ j`
-  have h1 : ‖fockKernel (φ j) z w - ∫ ζ in ball z R, F ζ * (Real.exp (-2 * ψ ζ) : ℂ)‖ ≤
-      A * Real.exp (-c₂ * R) := by
-    have h2 := hrep ψ hψ (fun ζ ↦ fockKernel (φ j) ζ w) (differentiable_fockKernel (hφ j) w) z R
-      (C₁ * Real.exp (B + 2)) hR2 fun x hx ↦ by
-        refine (mul_le_mul_of_nonneg_right (hK' _ (hφ j) x w) (Real.exp_nonneg _)).trans ?_
-        rw [mul_assoc, ← Real.exp_add, mul_assoc, ← Real.exp_add]
-        refine mul_le_mul_of_nonneg_left (Real.exp_le_exp.2 ?_) hC₁.le
-        have h3 := (abs_le.1 (hnear z hz x hx)).2
-        have h4 : 0 ≤ c₁ * ‖x - w‖ := mul_nonneg hc₁.le (norm_nonneg _)
-        linarith [hη.2]
-    have h5 := mul_le_mul_of_nonneg_right h2 (Real.exp_nonneg (ψ z))
-    rw [mul_assoc, ← Real.exp_add, neg_add_cancel, Real.exp_zero, mul_one] at h5
-    refine h5.trans ?_
-    rw [hA, mul_right_comm]
-    refine mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left
-      (Real.exp_le_exp.2 ?_) (by positivity)) (Real.exp_nonneg _)
-    linarith [(abs_le.1 hψz).2]
-  -- the reproducing formula of `φ j` applied to the kernel of `ψ`
-  have h2 : ‖fockKernel ψ z w - ∫ ζ in ball w R, F ζ * (Real.exp (-2 * φ j ζ) : ℂ)‖ ≤
-      A * Real.exp (-c₂ * R) := by
-    have h3 := hrep (φ j) (hφ j) (fun ζ ↦ fockKernel ψ ζ z) (differentiable_fockKernel hψ z) w R
-      (C₁ * Real.exp (B + 2)) hR2 fun x hx ↦ by
-        refine (mul_le_mul_of_nonneg_right (hK' _ hψ x z) (Real.exp_nonneg _)).trans ?_
-        rw [mul_assoc, ← Real.exp_add, mul_assoc, ← Real.exp_add]
-        refine mul_le_mul_of_nonneg_left (Real.exp_le_exp.2 ?_) hC₁.le
-        have h4 := (abs_le.1 (hnear w hw x hx)).1
-        have h5 : 0 ≤ c₁ * ‖x - z‖ := mul_nonneg hc₁.le (norm_nonneg _)
-        linarith [hη.2, (abs_le.1 hψz).2]
-    have h6 := mul_le_mul_of_nonneg_right h3 (Real.exp_nonneg (φ j w))
-    rw [mul_assoc, ← Real.exp_add, neg_add_cancel, Real.exp_zero, mul_one] at h6
-    have h7 : conj (fockKernel ψ w z - ∫ ζ in ball w R, fockKernel ψ ζ z *
-          conj (fockKernel (φ j) ζ w) * (Real.exp (-2 * φ j ζ) : ℂ)) =
-        fockKernel ψ z w - ∫ ζ in ball w R, F ζ * (Real.exp (-2 * φ j ζ) : ℂ) := by
-      rw [map_sub, ← integral_conj, ← fockKernel_conj hψ w z]
-      congr 1
-      refine integral_congr_ae (Eventually.of_forall fun ζ ↦ ?_)
-      simp only [hF, map_mul, conj_conj, conj_ofReal]
-      ring
-    rw [← h7, RCLike.norm_conj]
-    refine h6.trans ?_
-    rw [hA, mul_right_comm]
-    exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left
-      (Real.exp_le_exp.2 hφw) (by positivity)) (Real.exp_nonneg _)
-  -- the two integrals are close
-  have hbound : ∀ x ∈ closedBall (0 : Cn n) (ρ + R),
-      ‖F x * (Real.exp (-2 * ψ x) : ℂ)‖ ≤ M₀ * Real.exp (-c₁ * (‖x - z‖ + ‖x - w‖)) := by
-    intro x hx
-    have hx' := (abs_le.1 (hclose x (mem_closedBall_zero_iff.1 hx))).2
-    rw [norm_mul, hF, norm_mul, RCLike.norm_conj, Complex.norm_of_nonneg (Real.exp_nonneg _)]
-    refine (mul_le_mul_of_nonneg_right (mul_le_mul (hK' _ (hφ j) x w) (hK' _ hψ x z)
-      (norm_nonneg _) (by positivity)) (Real.exp_nonneg _)).trans ?_
-    have he : C₁ * Real.exp (-c₁ * ‖x - w‖) * Real.exp (φ j x + φ j w) *
-          (C₁ * Real.exp (-c₁ * ‖x - z‖) * Real.exp (ψ x + ψ z)) * Real.exp (-2 * ψ x) =
-        C₁ ^ 2 * Real.exp ((φ j x - ψ x) + φ j w + ψ z) *
-          Real.exp (-c₁ * (‖x - z‖ + ‖x - w‖)) := by
-      have : Real.exp (-c₁ * ‖x - w‖) * Real.exp (φ j x + φ j w) *
-            Real.exp (-c₁ * ‖x - z‖) * Real.exp (ψ x + ψ z) * Real.exp (-2 * ψ x) =
-          Real.exp ((φ j x - ψ x) + φ j w + ψ z) *
-            Real.exp (-c₁ * (‖x - z‖ + ‖x - w‖)) := by
-        simp only [← Real.exp_add]
-        congr 1
-        ring
-      linear_combination C₁ ^ 2 * this
-    rw [he, hM₀]
-    refine mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left (Real.exp_le_exp.2 ?_)
-      (sq_nonneg _)) (Real.exp_nonneg _)
-    linarith [hη.2, (abs_le.1 hψz).2]
-  have hsub : ∀ a : Cn n, ‖a‖ ≤ ρ → ball a R ⊆ closedBall (0 : Cn n) (ρ + R) := fun a ha ↦
-    ball_subset_closedBall.trans (closedBall_subset_closedBall' (by
-      rw [dist_zero_right]; linarith))
-  have h3 := norm_setIntegral_ball_sub_le (hec ψ hψ.continuous) (z := z) (w := w) hR0 hc₁.le hM₀0
-    fun x hx ↦ hbound x (hx.elim (fun hx ↦ hsub z hz hx) fun hx ↦ hsub w hw hx)
-  have h4 : ‖(∫ ζ in ball w R, F ζ * (Real.exp (-2 * ψ ζ) : ℂ)) -
-      ∫ ζ in ball w R, F ζ * (Real.exp (-2 * φ j ζ) : ℂ)‖ ≤
-        M₀ * (Real.exp (2 * η) - 1) * (R ^ d * V) := by
-    have hint : ∀ χ : Cn n → ℝ, Continuous χ →
-        IntegrableOn (fun ζ ↦ F ζ * (Real.exp (-2 * χ ζ) : ℂ)) (ball w R) := fun χ hχ ↦
-      ((hec χ hχ).continuousOn.integrableOn_compact (isCompact_closedBall w R)).mono_set
-        ball_subset_closedBall
-    rw [← integral_sub (hint ψ hψ.continuous) (hint _ (hφ j).continuous),
-      ← volume_real_ball_eq w hR0]
-    refine norm_setIntegral_le_of_norm_le_const measure_ball_lt_top fun x hx ↦ ?_
-    have he : F x * (Real.exp (-2 * ψ x) : ℂ) - F x * (Real.exp (-2 * φ j x) : ℂ) =
-        F x * (Real.exp (-2 * ψ x) : ℂ) * ((1 - Real.exp (2 * (ψ x - φ j x)) : ℝ) : ℂ) := by
-      have : Real.exp (-2 * φ j x) =
-          Real.exp (-2 * ψ x) * Real.exp (2 * (ψ x - φ j x)) := by
-        rw [← Real.exp_add]; congr 1; ring
-      rw [this]
-      push_cast
-      ring
-    rw [he, norm_mul, Complex.norm_real, Real.norm_eq_abs]
-    refine mul_le_mul ((hbound x (hsub w hw hx)).trans (mul_le_of_le_one_right hM₀0 ?_)) ?_
-      (abs_nonneg _) hM₀0
-    · exact Real.exp_le_one_iff.2 (mul_nonpos_of_nonpos_of_nonneg (neg_nonpos.2 hc₁.le)
-        (add_nonneg (norm_nonneg _) (norm_nonneg _)))
-    · have h5 := abs_le.1 (hnear w hw x hx)
-      have h6 : Real.exp (2 * (ψ x - φ j x)) ≤ Real.exp (2 * η) :=
-        Real.exp_le_exp.2 (by linarith [h5.1])
-      have h7 : Real.exp (-(2 * η)) ≤ Real.exp (2 * (ψ x - φ j x)) :=
-        Real.exp_le_exp.2 (by linarith [h5.2])
-      have h8 : 2 ≤ Real.exp (2 * η) + Real.exp (-(2 * η)) := by
-        have := Real.one_le_cosh (2 * η)
-        rw [Real.cosh_eq] at this
-        linarith
-      rw [abs_le]
-      constructor <;> linarith
+  have h := norm_fockKernel_sub_le_of_close (B := B) hψ (hφ j) hc₁.le hC₁ hC₂ (hK' _ hψ)
+    (hK' _ (hφ j)) (hrep ψ hψ) (hrep (φ j) (hφ j)) hR2 hη hu' hz hw
+    (hB z (mem_closedBall_zero_iff.2 hz)) (hB w (mem_closedBall_zero_iff.2 hw))
   rw [dist_comm, dist_eq_norm]
-  have h5 := norm_sub_le_norm_sub_add_norm_sub (fockKernel (φ j) z w)
-    (∫ ζ in ball z R, F ζ * (Real.exp (-2 * ψ ζ) : ℂ)) (fockKernel ψ z w)
-  have h6 := norm_sub_le_norm_sub_add_norm_sub
-    (∫ ζ in ball z R, F ζ * (Real.exp (-2 * ψ ζ) : ℂ))
-    (∫ ζ in ball w R, F ζ * (Real.exp (-2 * ψ ζ) : ℂ)) (fockKernel ψ z w)
-  have h7 := norm_sub_le_norm_sub_add_norm_sub
-    (∫ ζ in ball w R, F ζ * (Real.exp (-2 * ψ ζ) : ℂ))
-    (∫ ζ in ball w R, F ζ * (Real.exp (-2 * φ j ζ) : ℂ)) (fockKernel ψ z w)
-  rw [norm_sub_rev (∫ ζ in ball w R, F ζ * (Real.exp (-2 * φ j ζ) : ℂ))] at h7
-  linarith [show 2 * M₀ * Real.exp (-c₁ * R) * (R ^ d * V) =
-    2 * M₀ * V * (R ^ d * Real.exp (-c₁ * R)) by ring]
+  linarith
 
 /-- Normal families: functions bounded by the weights have a convergent subsequence. -/
 theorem exists_subseq_memFock {m M : ℝ} {φ : ℕ → Cn n → ℝ} (hφ : ∀ j, IsWeight m M (φ j))
@@ -400,8 +445,8 @@ theorem exists_subseq_memFock {m M : ℝ} {φ : ℕ → Cn n → ℝ} (hφ : ∀
   obtain ⟨k, g, hk, hg, hlim⟩ := TauCeti.montel isOpen_univ (fun j ↦ (hf j).differentiableOn) hb
   rw [tendstoLocallyUniformlyOn_univ] at hlim
   refine ⟨k, g, hk, differentiableOn_univ.1 hg, fun z ↦ ?_, hlim⟩
-  exact le_of_tendsto' ((tendsto_of_locallyUniformly hlim z).norm.mul
-    (((tendsto_of_locallyUniformly h z).comp hk.tendsto_atTop).neg.rexp)) fun j ↦ hS (k j) z
+  exact le_of_tendsto' ((hlim.tendsto_at z).norm.mul
+    (((h.tendsto_at z).comp hk.tendsto_atTop).neg.rexp)) fun j ↦ hS (k j) z
 
 /-- **Proposition 4.1.** -/
 theorem exists_subseq_translate (n : ℕ) (m M : ℝ) :
@@ -439,7 +484,7 @@ theorem exists_subseq_translate (n : ℕ) (m M : ℝ) :
       C₀ * max M 0 * (1 + ‖z‖) ^ 2 * Real.log (2 + ‖z‖) := fun j z ↦ by
     simpa only [neg_re, ← sub_eq_add_neg] using hGb (k j) z
   exact ⟨k, fun j z ↦ -G (k j) z, ψ, hk, hH, hψ, hb,
-    fun z ↦ le_of_tendsto' (tendsto_of_locallyUniformly hlim' z).abs fun j ↦ hb j z, hlim',
+    fun z ↦ le_of_tendsto' (hlim'.tendsto_at z).abs fun j ↦ hb j z, hlim',
     tendsto_fockKernel (fun j ↦ IsWeight_translate hφ (ζ (k j)) (hH j)) hlim'⟩
 
 /-- The weighted diagonal of the kernel does not change under translations and changes of gauge. -/
@@ -457,6 +502,101 @@ private lemma diagonal_translate {m M : ℝ} {φ : Cn n → ℝ} (hφ : IsWeight
   rw [fockKernel_translate hφ ζ hH, h1, re_ofReal_mul, ← h2]
   ring
 
+/-- The first part of **Proposition 4.2**: the weighted diagonal is continuous under dilations
+of the weight, uniformly in the point. -/
+private theorem tendstoUniformly_diagonal_mul {m M : ℝ} {φ : Cn n → ℝ} (hφ : IsWeight m M φ) :
+    TendstoUniformly
+      (fun (δ : ℝ) z ↦ (fockKernel (fun x ↦ (1 + δ) * φ x) z z).re *
+        Real.exp (-2 * ((1 + δ) * φ z)))
+      (fun z ↦ (fockKernel φ z z).re * Real.exp (-2 * φ z)) (𝓝 0) := by
+  rw [Metric.tendstoUniformly_iff]
+  intro ε hε
+  by_contra hcon
+  have hbad : ∀ j : ℕ, ∃ δ : ℝ, |δ| < 1 / (j + 2) ∧ ∃ z : Cn n,
+      ε ≤ dist ((fockKernel φ z z).re * Real.exp (-2 * φ z))
+        ((fockKernel (fun x ↦ (1 + δ) * φ x) z z).re * Real.exp (-2 * ((1 + δ) * φ z))) := by
+    intro j
+    by_contra hj
+    push Not at hj
+    refine hcon (Metric.eventually_nhds_iff.2 ⟨1 / (j + 2), by positivity, fun δ hδ z ↦ ?_⟩)
+    rw [Real.dist_eq, sub_zero] at hδ
+    exact hj δ hδ z
+  choose δ hδ z hz using hbad
+  have hδ0 : Tendsto δ atTop (𝓝 0) := by
+    refine squeeze_zero_norm (fun j ↦ ?_) tendsto_one_div_add_atTop_nhds_zero_nat
+    rw [Real.norm_eq_abs]
+    refine (hδ j).le.trans (one_div_le_one_div_of_le (by positivity) (by linarith))
+  have hδh : ∀ j, |δ j| ≤ 1 / 2 := fun j ↦ (hδ j).le.trans
+    (one_div_le_one_div_of_le two_pos (by linarith [(Nat.cast_nonneg j : (0 : ℝ) ≤ j)]))
+  have hpos : ∀ j, 0 < 1 + δ j := fun j ↦ by linarith [(abs_le.1 (hδh j)).1]
+  obtain ⟨C, hC⟩ := exists_global_gauge n M
+  choose H hH hHb using fun j ↦ hC m φ hφ (z j)
+  have htr : ∀ j, IsWeight m M fun x ↦ φ (z j + x) := fun j ↦ by
+    simpa [add_comm] using IsWeight_translate hφ (-z j) (H := fun _ ↦ 0) (differentiable_const 0)
+  obtain ⟨k, ψ, hk, -, hlim⟩ := exists_subseq_weight htr hH fun j R x hx ↦ hHb j R x hx
+  have hm2 : 0 < m / 2 := half_pos hφ.pos
+  set u : ℕ → Cn n → ℝ := fun j x ↦ φ (z (k j) + x) - (H (k j) x).re with hu
+  set v : ℕ → Cn n → ℝ := fun j x ↦ (1 + δ (k j)) * u j x with hv
+  have huw : ∀ j, IsWeight (m / 2) (2 * max M 0) (u j) := fun j ↦
+    IsWeight_mono ((htr (k j)).sub_re (hH (k j))) hm2 (half_le_self hφ.pos.le)
+      ((le_max_left M 0).trans (by linarith [le_max_right M 0]))
+  have hvw : ∀ j, IsWeight (m / 2) (2 * max M 0) (v j) := fun j ↦ by
+    have h2 := abs_le.1 (hδh (k j))
+    refine IsWeight_mono (IsWeight_const_mul ((htr (k j)).sub_re (hH (k j))).max_zero
+      (hpos (k j))) hm2 ?_ ?_
+    · nlinarith [hφ.pos]
+    · exact mul_le_mul_of_nonneg_right (by linarith) (le_max_right _ _)
+  have hδk : Tendsto (fun j ↦ δ (k j)) atTop (𝓝 0) := hδ0.comp hk.tendsto_atTop
+  have hvlim : TendstoLocallyUniformly v ψ atTop := by
+    rw [tendstoLocallyUniformly_iff_forall_isCompact]
+    intro Q hQ
+    obtain ⟨R, hR⟩ := hQ.isBounded.subset_ball (0 : Cn n)
+    rw [Metric.tendstoUniformlyOn_iff]
+    intro η hη
+    have h2 := Metric.tendstoUniformlyOn_iff.1
+      (tendstoLocallyUniformly_iff_forall_isCompact.1 hlim Q hQ) (η / 2) (half_pos hη)
+    have h3 : Tendsto (fun j ↦ |δ (k j)| * C R) atTop (𝓝 0) := by
+      simpa using hδk.abs.mul_const (C R)
+    filter_upwards [h2, h3.eventually_lt_const (half_pos hη)] with j hj hj' x hx
+    have h4 : |u j x| ≤ C R := hHb (k j) R x (hR hx)
+    have h5 : dist (u j x) (v j x) ≤ |δ (k j)| * C R := by
+      rw [dist_comm, Real.dist_eq, show v j x - u j x = δ (k j) * u j x by simp only [hv]; ring,
+        abs_mul]
+      exact mul_le_mul_of_nonneg_left h4 (abs_nonneg _)
+    have h6 : dist (ψ x) (u j x) < η / 2 := hj x hx
+    linarith [dist_triangle (ψ x) (u j x) (v j x)]
+  have hdiag : ∀ w : ℕ → Cn n → ℝ, (∀ j, IsWeight (m / 2) (2 * max M 0) (w j)) →
+      TendstoLocallyUniformly w ψ atTop →
+      Tendsto (fun j ↦ (fockKernel (w j) 0 0).re * Real.exp (-2 * w j 0)) atTop
+        (𝓝 ((fockKernel ψ 0 0).re * Real.exp (-2 * ψ 0))) := fun w hw hwlim ↦
+    ((continuous_re.tendsto _).comp
+      ((tendsto_fockKernel hw hwlim).tendsto_at (0, 0))).mul
+      (((hwlim.tendsto_at 0).const_mul (-2)).rexp)
+  have hD : ∀ j, (fockKernel (u j) 0 0).re * Real.exp (-2 * u j 0) =
+      (fockKernel φ (z (k j)) (z (k j))).re * Real.exp (-2 * φ (z (k j))) := fun j ↦ by
+    have h2 := diagonal_translate hφ (-z (k j)) (H := fun x ↦ -H (k j) x) (hH (k j)).neg 0
+    simp only [neg_re, sub_neg_eq_add, ← sub_eq_add_neg] at h2
+    rw [zero_add] at h2
+    simp only [hu, add_zero]
+    simp only [add_comm (z (k j))]
+    exact h2
+  have hD' : ∀ j, (fockKernel (v j) 0 0).re * Real.exp (-2 * v j 0) =
+      (fockKernel (fun x ↦ (1 + δ (k j)) * φ x) (z (k j)) (z (k j))).re *
+        Real.exp (-2 * ((1 + δ (k j)) * φ (z (k j)))) := fun j ↦ by
+    have h2 := diagonal_translate (IsWeight_const_mul hφ (hpos (k j))) (-z (k j))
+      (H := fun x ↦ -(((1 + δ (k j) : ℝ) : ℂ) * H (k j) x)) ((hH (k j)).const_mul _).neg 0
+    simp only [neg_re, re_ofReal_mul, sub_neg_eq_add, ← sub_eq_add_neg,
+      ← mul_sub] at h2
+    rw [zero_add] at h2
+    simp only [hv, hu, add_zero]
+    simp only [add_comm (z (k j))]
+    exact h2
+  have h2 := (hdiag u huw hlim).dist (hdiag v hvw hvlim)
+  rw [dist_self] at h2
+  obtain ⟨j, hj⟩ := (h2.eventually_lt_const hε).exists
+  rw [hD, hD'] at hj
+  exact (hz (k j)).not_gt hj
+
 /-- **Proposition 4.2.** -/
 theorem tendstoUniformly_diagonal {m M : ℝ} {φ : Cn n → ℝ} (hφ : IsWeight m M φ) :
     TendstoUniformly
@@ -467,97 +607,7 @@ theorem tendstoUniformly_diagonal {m M : ℝ} {φ : Cn n → ℝ} (hφ : IsWeigh
         (fun (δ : ℝ) z ↦ (fockKernel (fun x ↦ (1 + δ) * φ x) z z).re *
           Real.exp (-2 * ((1 + δ) * φ z)) / ((fockKernel φ z z).re * Real.exp (-2 * φ z)))
         (fun _ ↦ 1) (𝓝 0) := by
-  have h1 : TendstoUniformly
-      (fun (δ : ℝ) z ↦ (fockKernel (fun x ↦ (1 + δ) * φ x) z z).re *
-        Real.exp (-2 * ((1 + δ) * φ z)))
-      (fun z ↦ (fockKernel φ z z).re * Real.exp (-2 * φ z)) (𝓝 0) := by
-    rw [Metric.tendstoUniformly_iff]
-    intro ε hε
-    by_contra hcon
-    have hbad : ∀ j : ℕ, ∃ δ : ℝ, |δ| < 1 / (j + 2) ∧ ∃ z : Cn n,
-        ε ≤ dist ((fockKernel φ z z).re * Real.exp (-2 * φ z))
-          ((fockKernel (fun x ↦ (1 + δ) * φ x) z z).re * Real.exp (-2 * ((1 + δ) * φ z))) := by
-      intro j
-      by_contra hj
-      push Not at hj
-      refine hcon (Metric.eventually_nhds_iff.2 ⟨1 / (j + 2), by positivity, fun δ hδ z ↦ ?_⟩)
-      rw [Real.dist_eq, sub_zero] at hδ
-      exact hj δ hδ z
-    choose δ hδ z hz using hbad
-    have hδ0 : Tendsto δ atTop (𝓝 0) := by
-      refine squeeze_zero_norm (fun j ↦ ?_) tendsto_one_div_add_atTop_nhds_zero_nat
-      rw [Real.norm_eq_abs]
-      refine (hδ j).le.trans (one_div_le_one_div_of_le (by positivity) (by linarith))
-    have hδh : ∀ j, |δ j| ≤ 1 / 2 := fun j ↦ (hδ j).le.trans
-      (one_div_le_one_div_of_le two_pos (by linarith [(Nat.cast_nonneg j : (0 : ℝ) ≤ j)]))
-    have hpos : ∀ j, 0 < 1 + δ j := fun j ↦ by linarith [(abs_le.1 (hδh j)).1]
-    obtain ⟨C, hC⟩ := exists_global_gauge n M
-    choose H hH hHb using fun j ↦ hC m φ hφ (z j)
-    have htr : ∀ j, IsWeight m M fun x ↦ φ (z j + x) := fun j ↦ by
-      simpa [add_comm] using IsWeight_translate hφ (-z j) (H := fun _ ↦ 0) (differentiable_const 0)
-    obtain ⟨k, ψ, hk, -, hlim⟩ := exists_subseq_weight htr hH fun j R x hx ↦ hHb j R x hx
-    have hm2 : 0 < m / 2 := half_pos hφ.pos
-    set u : ℕ → Cn n → ℝ := fun j x ↦ φ (z (k j) + x) - (H (k j) x).re with hu
-    set v : ℕ → Cn n → ℝ := fun j x ↦ (1 + δ (k j)) * u j x with hv
-    have huw : ∀ j, IsWeight (m / 2) (2 * max M 0) (u j) := fun j ↦
-      IsWeight_mono ((htr (k j)).sub_re (hH (k j))) hm2 (half_le_self hφ.pos.le)
-        ((le_max_left M 0).trans (by linarith [le_max_right M 0]))
-    have hvw : ∀ j, IsWeight (m / 2) (2 * max M 0) (v j) := fun j ↦ by
-      have h2 := abs_le.1 (hδh (k j))
-      refine IsWeight_mono (IsWeight_const_mul ((htr (k j)).sub_re (hH (k j))).max_zero
-        (hpos (k j))) hm2 ?_ ?_
-      · nlinarith [hφ.pos]
-      · exact mul_le_mul_of_nonneg_right (by linarith) (le_max_right _ _)
-    have hδk : Tendsto (fun j ↦ δ (k j)) atTop (𝓝 0) := hδ0.comp hk.tendsto_atTop
-    have hvlim : TendstoLocallyUniformly v ψ atTop := by
-      rw [tendstoLocallyUniformly_iff_forall_isCompact]
-      intro Q hQ
-      obtain ⟨R, hR⟩ := hQ.isBounded.subset_ball (0 : Cn n)
-      rw [Metric.tendstoUniformlyOn_iff]
-      intro η hη
-      have h2 := Metric.tendstoUniformlyOn_iff.1
-        (tendstoLocallyUniformly_iff_forall_isCompact.1 hlim Q hQ) (η / 2) (half_pos hη)
-      have h3 : Tendsto (fun j ↦ |δ (k j)| * C R) atTop (𝓝 0) := by
-        simpa using hδk.abs.mul_const (C R)
-      filter_upwards [h2, h3.eventually_lt_const (half_pos hη)] with j hj hj' x hx
-      have h4 : |u j x| ≤ C R := hHb (k j) R x (hR hx)
-      have h5 : dist (u j x) (v j x) ≤ |δ (k j)| * C R := by
-        rw [dist_comm, Real.dist_eq, show v j x - u j x = δ (k j) * u j x by simp only [hv]; ring,
-          abs_mul]
-        exact mul_le_mul_of_nonneg_left h4 (abs_nonneg _)
-      have h6 : dist (ψ x) (u j x) < η / 2 := hj x hx
-      linarith [dist_triangle (ψ x) (u j x) (v j x)]
-    have hdiag : ∀ w : ℕ → Cn n → ℝ, (∀ j, IsWeight (m / 2) (2 * max M 0) (w j)) →
-        TendstoLocallyUniformly w ψ atTop →
-        Tendsto (fun j ↦ (fockKernel (w j) 0 0).re * Real.exp (-2 * w j 0)) atTop
-          (𝓝 ((fockKernel ψ 0 0).re * Real.exp (-2 * ψ 0))) := fun w hw hwlim ↦
-      ((continuous_re.tendsto _).comp
-        (tendsto_of_locallyUniformly (tendsto_fockKernel hw hwlim) (0, 0))).mul
-        (((tendsto_of_locallyUniformly hwlim 0).const_mul (-2)).rexp)
-    have hD : ∀ j, (fockKernel (u j) 0 0).re * Real.exp (-2 * u j 0) =
-        (fockKernel φ (z (k j)) (z (k j))).re * Real.exp (-2 * φ (z (k j))) := fun j ↦ by
-      have h2 := diagonal_translate hφ (-z (k j)) (H := fun x ↦ -H (k j) x) (hH (k j)).neg 0
-      simp only [neg_re, sub_neg_eq_add, ← sub_eq_add_neg] at h2
-      rw [zero_add] at h2
-      simp only [hu, add_zero]
-      simp only [add_comm (z (k j))]
-      exact h2
-    have hD' : ∀ j, (fockKernel (v j) 0 0).re * Real.exp (-2 * v j 0) =
-        (fockKernel (fun x ↦ (1 + δ (k j)) * φ x) (z (k j)) (z (k j))).re *
-          Real.exp (-2 * ((1 + δ (k j)) * φ (z (k j)))) := fun j ↦ by
-      have h2 := diagonal_translate (IsWeight_const_mul hφ (hpos (k j))) (-z (k j))
-        (H := fun x ↦ -(((1 + δ (k j) : ℝ) : ℂ) * H (k j) x)) ((hH (k j)).const_mul _).neg 0
-      simp only [neg_re, re_ofReal_mul, sub_neg_eq_add, ← sub_eq_add_neg,
-        ← mul_sub] at h2
-      rw [zero_add] at h2
-      simp only [hv, hu, add_zero]
-      simp only [add_comm (z (k j))]
-      exact h2
-    have h2 := (hdiag u huw hlim).dist (hdiag v hvw hvlim)
-    rw [dist_self] at h2
-    obtain ⟨j, hj⟩ := (h2.eventually_lt_const hε).exists
-    rw [hD, hD'] at hj
-    exact (hz (k j)).not_gt hj
+  have h1 := tendstoUniformly_diagonal_mul hφ
   refine ⟨h1, ?_⟩
   obtain ⟨c, _, hc, -, hK⟩ := exists_kernel_bounds n hφ.pos M
   rw [Metric.tendstoUniformly_iff] at h1 ⊢

@@ -12,5 +12,5 @@
    `Re z = (1+(a-1)/2)4^{k+1}`, `(a-1)4^{k+1}/8 ≥ r+D+2` (and `Re z + r + D + 1 ≤ 4^{k+2}`, `Re z/a - r - D ≥ 4^k`). `aΛ ∩ ball z r = a(Λ ∩ ball (z/a) (r/a))`, so
    `#(aΛ ∩ ball z r) ≤ 2(κ+η)|ball (r/a)| ≤ 2·(9/8)κ|ball r|`, and `≥ (7/8)(4κ-η)|ball r| ≥ (7/8)(31/8)κ|ball r|`. Since `9/4 < 217/64`, contradiction. (`a ≤ 2`, so `r/a ≥ r/2`.)
 6. **(b)** `iSup_lowerDensity_eq_one`: an interpolating set with `lowerDensity φ Λ > 7/8`. Now `k` odd: near `z/a` the density is `4κ`, near `z` it is `κ` (strip `k+1` is even). `#(aΛ ∩ ball z r) = #(Λ ∩ ball (z/a) (r/a)) ≥ (7/8)(4κ-η)|ball r|/a²`. If `aΛ` is interpolating, `upperDensity φ (aΛ) ≤ 1` and this is `≤ (9/8)(κ+η)|ball r| = (81/64)κ|ball r|` for large `r`.
-   For `j ≥ 9`, `a² ≤ 1.21`, `(217/64)/1.21 > 2.8 > 81/64`: contradiction.
+   For `j ≥ 1`, `a ≤ 3/2`, `a^{-2} ≥ 4/9`, `(7/8)(31/8)(4/9) > 81/64`: contradiction.
 7. `isLipschitzDeformation_dilation` with `t j = 1+1/(j+1) → 1`.

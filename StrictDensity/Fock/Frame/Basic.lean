@@ -6,10 +6,6 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import StrictDensity.Fock.KernelDecay
-public import StrictDensity.Abstract.Frame
-public import StrictDensity.Abstract.Density
-public import StrictDensity.Abstract.WeakSets
-import TauCeti.Analysis.Complex.UniformLimit
 
 /-!
 # Weighted Fock spaces: the dictionary
@@ -38,25 +34,31 @@ def wt (φ : Cn n → ℝ) (f : Cn n → ℂ) : Cn n → ℂ := fun z ↦ f z * 
 def wtSpace (φ : Cn n → ℝ) (p : ℝ≥0∞) : Set (Cn n → ℂ) :=
   {f | ∃ g, MemFock φ p g ∧ f = wt φ g}
 
+/-- The modulus of `f e^{-φ}`. -/
 theorem norm_wt (f : Cn n → ℂ) (z : Cn n) : ‖wt φ f z‖ = ‖f z‖ * Real.exp (-φ z) := by
-  rw [wt, norm_mul, Complex.norm_real, Real.norm_of_nonneg (Real.exp_pos _).le]
+  rw [wt, norm_mul_ofReal_exp]
 
+/-- The modulus of `f e^{-φ}` in `ℝ≥0∞`. -/
 theorem enorm_wt (f : Cn n → ℂ) (z : Cn n) :
     ‖wt φ f z‖ₑ = ENNReal.ofReal (‖f z‖ * Real.exp (-φ z)) := by
   rw [← ofReal_norm, norm_wt]
 
+/-- `f e^{-φ}` is continuous. -/
 theorem continuous_wt (hφ : Continuous φ) {f : Cn n → ℂ} (hf : Continuous f) :
     Continuous (wt φ f) :=
-  hf.mul (continuous_ofReal.comp hφ.neg.rexp)
+  continuous_mul_exp_neg hφ hf
 
+/-- The norm of `A^p_φ` is the `L^p` norm of `f e^{-φ}`. -/
 theorem fockNorm_eq_eLpNorm_wt (hφ : Continuous φ) {f : Cn n → ℂ} (hf : Continuous f)
     (p : ℝ≥0∞) : fockNorm φ p f = eLpNorm (wt φ f) p volume :=
   fockNorm_eq_eLpNorm hφ hf p
 
+/-- The norm of the trace is the `ℓ^p` norm of the values of `f e^{-φ}`. -/
 theorem seqNorm_eq_lpNorm_wt (p : ℝ≥0∞) (Λ : Set (Cn n)) (a : Cn n → ℂ) :
     seqNorm φ p Λ a = lpNorm p fun x : Λ ↦ wt φ a x :=
   seqNorm_eq_lpNorm φ p Λ a
 
+/-- Sampling for `A^p_φ` is sampling for the weighted space. -/
 theorem isSamplingSeq_iff_wt (hφ : Continuous φ) (p : ℝ≥0∞) (Λ : Set (Cn n)) :
     IsSamplingSeq φ p Λ ↔ IsSamplingFor (wtSpace φ p) p Λ := by
   refine exists_congr fun C ↦ ⟨fun h f hf ↦ ?_, fun h g hg ↦ ?_⟩
@@ -66,6 +68,7 @@ theorem isSamplingSeq_iff_wt (hφ : Continuous φ) (p : ℝ≥0∞) (Λ : Set (C
   · have := h _ ⟨g, hg, rfl⟩
     rwa [fockNorm_eq_eLpNorm_wt hφ hg.1.continuous, seqNorm_eq_lpNorm_wt]
 
+/-- Interpolation for `A^p_φ` is interpolation for the weighted space. -/
 theorem isInterpolatingSeq_iff_wt (p : ℝ≥0∞) (Λ : Set (Cn n)) :
     IsInterpolatingSeq φ p Λ ↔ IsInterpolatingFor (wtSpace φ p) p Λ := by
   classical
@@ -92,31 +95,10 @@ theorem isInterpolatingSeq_iff_wt (p : ℝ≥0∞) (Λ : Set (Cn n)) :
 /-- The exponential envelope `C e^{-c‖x‖}`. -/
 def expEnv (C c : ℝ) : Cn n → ℝ≥0∞ := fun x ↦ ENNReal.ofReal (C * Real.exp (-c * ‖x‖))
 
+/-- The exponential envelope has finite amalgam norm. -/
 theorem amalgamNorm_expEnv_lt_top (C : ℝ) {c : ℝ} (hc : 0 < c) :
     amalgamNorm (expEnv C c : Cn n → ℝ≥0∞) < ∞ :=
   amalgamNorm_exp_lt_top C hc
-
-/-- The exponential envelope belongs to every `L^p`, `1 ≤ p ≤ ∞`. -/
-theorem eLpNorm_exp_lt_top {c : ℝ} (hc : 0 < c) {p : ℝ≥0∞} (hp : 1 ≤ p) :
-    eLpNorm (fun x : Cn n ↦ Real.exp (-c * ‖x‖)) p volume < ∞ := by
-  have hcont : Continuous fun x : Cn n ↦ Real.exp (-c * ‖x‖) := by fun_prop
-  by_cases hp' : p = ∞
-  · subst hp'
-    rw [eLpNorm_exponent_top hcont.aestronglyMeasurable]
-    refine eLpNormEssSup_lt_top_of_ae_bound (C := 1) (.of_forall fun x ↦ ?_)
-    rw [Real.norm_of_nonneg (Real.exp_pos _).le, Real.exp_le_one_iff]
-    have := mul_nonneg hc.le (norm_nonneg x)
-    linarith
-  · have hp0 : p ≠ 0 := (zero_lt_one.trans_le hp).ne'
-    have ht : 0 < p.toReal := ENNReal.toReal_pos hp0 hp'
-    rw [eLpNorm_lt_top_iff_lintegral_rpow_eNorm_lt_top hp0 hp' hcont.aestronglyMeasurable]
-    have h := (lintegral_le_amalgamNorm _).trans_lt
-      (amalgamNorm_exp_lt_top (E := Cn n) 1 (mul_pos hc ht))
-    refine lt_of_le_of_lt (le_of_eq (lintegral_congr fun x ↦ ?_)) h
-    rw [← ofReal_norm, Real.norm_of_nonneg (Real.exp_pos _).le,
-      ENNReal.ofReal_rpow_of_pos (Real.exp_pos _), ← Real.exp_mul, one_mul]
-    congr 2
-    ring
 
 /-- Bounds (10) and (11) for the normalized kernel. -/
 theorem exists_normKernel_bounds (n : ℕ) {m : ℝ} (hm : 0 < m) (M : ℝ) :
@@ -130,6 +112,7 @@ theorem exists_normKernel_bounds (n : ℕ) {m : ℝ} (hm : 0 < m) (M : ℝ) :
   · rw [normKernel, norm_mul, Complex.norm_real, Real.norm_of_nonneg (Real.exp_pos _).le]
     exact (h φ hφ).2 z w
 
+/-- A pointwise exponential bound gives a bound by the envelope. -/
 theorem enorm_le_expEnv {C c : ℝ} {a : ℂ} {x : Cn n} (h : ‖a‖ ≤ C * Real.exp (-c * ‖x‖)) :
     ‖a‖ₑ ≤ expEnv C c x := by
   rw [← ofReal_norm]
@@ -141,14 +124,17 @@ theorem enorm_le_expEnv {C c : ℝ} {a : ℂ} {x : Cn n} (h : ‖a‖ ≤ C * Re
 def kfun (φ : Cn n → ℝ) (w : Cn n) : Cn n → ℂ :=
   fun z ↦ fockKernel φ z w * (Real.exp (-φ w) : ℂ)
 
+/-- `K(·, w) e^{-φ(w)} e^{-φ}` is the normalized kernel. -/
 theorem wt_kfun (w : Cn n) : wt φ (kfun φ w) = fun z ↦ normKernel φ z w := by
   funext z
   rw [wt, kfun, normKernel, mul_assoc, ← ofReal_mul, ← Real.exp_add]
   ring_nf
 
+/-- The normalized kernel, without the outer weight, is entire. -/
 theorem differentiable_kfun (hφ : IsWeight m M φ) (w : Cn n) : Differentiable ℂ (kfun φ w) :=
   (differentiable_fockKernel hφ w).mul_const _
 
+/-- The normalized kernel is jointly continuous. -/
 theorem continuous_normKernel (hφ : IsWeight m M φ) :
     Continuous fun q : Cn n × Cn n ↦ normKernel φ q.1 q.2 := by
   have := hφ.continuous
@@ -156,6 +142,7 @@ theorem continuous_normKernel (hφ : IsWeight m M φ) :
   unfold normKernel
   fun_prop
 
+/-- The normalized kernel is Hermitian. -/
 theorem normKernel_conj (hφ : IsWeight m M φ) (z w : Cn n) :
     normKernel φ w z = conj (normKernel φ z w) := by
   rw [normKernel, normKernel, map_mul, conj_ofReal, fockKernel_conj hφ z w]
@@ -166,6 +153,7 @@ theorem normKernel_conj (hφ : IsWeight m M φ) (z w : Cn n) :
 def kHat (hφ : IsWeight m M φ) (w : Cn n) : Lp ℂ 2 (volume : Measure (Cn n)) :=
   (Real.exp (-φ w) : ℂ) • kerLp hφ w
 
+/-- The representative of `kHat`. -/
 theorem coeFn_kHat (hφ : IsWeight m M φ) (w : Cn n) :
     kHat hφ w =ᵐ[volume] fun z ↦ normKernel φ z w := by
   filter_upwards [Lp.coeFn_smul (Real.exp (-φ w) : ℂ) (kerLp hφ w), coeFn_kerLp hφ w] with z h₁ h₂
@@ -173,6 +161,7 @@ theorem coeFn_kHat (hφ : IsWeight m M φ) (w : Cn n) :
     show -φ z - φ w = -φ z + -φ w by ring, Real.exp_add, ofReal_mul]
   ring
 
+/-- `kHat` belongs to `V²_φ`. -/
 theorem kHat_mem (hφ : IsWeight m M φ) (w : Cn n) : kHat hφ w ∈ fockSubmodule φ := by
   refine ⟨kfun φ w, differentiable_kfun hφ w, ?_⟩
   filter_upwards [coeFn_kHat hφ w] with z h
@@ -191,12 +180,14 @@ theorem exists_memFock_of_mem_fockSubmodule (hφ : Continuous φ)
   obtain ⟨g, hg, hga⟩ := ha
   exact ⟨g, memFock_two_of_memLp hφ hg ((Lp.memLp a).ae_eq hga), hga⟩
 
+/-- `K(·, w) e^{-φ(w)}` belongs to `A²_φ`. -/
 theorem memFock_two_kfun (hφ : IsWeight m M φ) (w : Cn n) : MemFock φ 2 (kfun φ w) := by
   refine memFock_two_of_memLp hφ.continuous (differentiable_kfun hφ w) ?_
   change MemLp (wt φ (kfun φ w)) 2 volume
   rw [wt_kfun]
   exact (Lp.memLp _).ae_eq (coeFn_kHat hφ w)
 
+/-- The Gram matrix of the normalized kernels. -/
 theorem inner_kHat_kHat (hφ : IsWeight m M φ) (z w : Cn n) :
     inner ℂ (kHat hφ z) (kHat hφ w) = normKernel φ z w := by
   rw [inner_kHat hφ (memFock_two_kfun hφ w)
@@ -214,22 +205,25 @@ theorem integral_normKernel_mul_normKernel (hφ : IsWeight m M φ) (x y : Cn n) 
 theorem exists_fockNorm_kfun_le (n : ℕ) {m : ℝ} (hm : 0 < m) (M : ℝ) {p : ℝ≥0∞} (hp : 1 ≤ p) :
     ∃ B : ℝ≥0, ∀ φ : Cn n → ℝ, IsWeight m M φ → ∀ w, fockNorm φ p (kfun φ w) ≤ B := by
   obtain ⟨c, C, hc, -, h⟩ := exists_normKernel_bounds n hm M
-  set I := eLpNorm (fun x : Cn n ↦ Real.exp (-c * ‖x‖)) p volume
-  have hIt : I < ∞ := eLpNorm_exp_lt_top hc hp
+  set I := eLpNorm (fun x : Cn n ↦ Real.exp (-(c * ‖x‖))) p volume
+  have hIt : I < ∞ := (TauCeti.memLp_exp_neg_mul_norm (volume : Measure (Cn n)) hc p
+    (zero_lt_one.trans_le hp).ne').eLpNorm_lt_top
   refine ⟨(‖C‖ₑ * I).toNNReal, fun φ hφ w ↦ ?_⟩
   rw [ENNReal.coe_toNNReal (ENNReal.mul_lt_top eNorm_lt_top hIt).ne,
     fockNorm_eq_eLpNorm_wt hφ.continuous (differentiable_kfun hφ w).continuous, wt_kfun]
-  have hcont : Continuous fun x : Cn n ↦ Real.exp (-c * ‖x‖) := by fun_prop
+  have hcont : Continuous fun x : Cn n ↦ Real.exp (-(c * ‖x‖)) := by fun_prop
   have h1 : eLpNorm (fun z ↦ normKernel φ z w) p volume ≤
-      eLpNorm (C • fun z : Cn n ↦ Real.exp (-c * ‖z - w‖)) p volume := by
-    refine eLpNorm_mono_real ?_ fun z ↦ (h φ hφ).2 z w
+      eLpNorm (C • fun z : Cn n ↦ Real.exp (-(c * ‖z - w‖))) p volume := by
+    refine eLpNorm_mono_real ?_ fun z ↦
+      ((h φ hφ).2 z w).trans_eq (by rw [neg_mul, Pi.smul_apply, smul_eq_mul])
     exact ((continuous_normKernel hφ).comp
       (continuous_id.prodMk continuous_const)).aestronglyMeasurable
-  have h2 : eLpNorm (fun z : Cn n ↦ Real.exp (-c * ‖z - w‖)) p volume = I :=
+  have h2 : eLpNorm (fun z : Cn n ↦ Real.exp (-(c * ‖z - w‖))) p volume = I :=
     eLpNorm_comp_measurePreserving hcont.aestronglyMeasurable
       (measurePreserving_sub_right volume w)
   rwa [eLpNorm_const_smul, h2] at h1
 
+/-- `K(·, w) e^{-φ(w)}` belongs to every `A^p_φ`, `p ≥ 1`. -/
 theorem memFock_kfun (hφ : IsWeight m M φ) {p : ℝ≥0∞} (hp : 1 ≤ p) (w : Cn n) :
     MemFock φ p (kfun φ w) := by
   obtain ⟨B, hB⟩ := exists_fockNorm_kfun_le n hφ.pos M hp
@@ -237,6 +231,7 @@ theorem memFock_kfun (hφ : IsWeight m M φ) {p : ℝ≥0∞} (hp : 1 ≤ p) (w 
 
 /-! ### Series of normalized kernels -/
 
+/-- Exponentials summed over a relatively separated set converge. -/
 theorem summable_exp_neg_norm_sub (hΛ : IsRelativelySeparated Λ) {c : ℝ} (hc : 0 < c)
     (z : Cn n) : Summable fun x : Λ ↦ Real.exp (-c * ‖(x : Cn n) - z‖) := by
   obtain ⟨N, hN⟩ := isRelativelySeparated_iff.1 hΛ

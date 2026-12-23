@@ -39,11 +39,14 @@ def profileDeriv (x : ℝ) : ℝ := ∫ s in (0 : ℝ)..x, 12 * bump s
 /-- The profile `F`, with `F'' = 12 h`. -/
 def profile (x : ℝ) : ℝ := ∫ t in (0 : ℝ)..x, profileDeriv t
 
+/-- The density `h` is continuous. -/
 lemma continuous_bump : Continuous bump := continuous_const.min (continuous_infDist_pt _)
 
+/-- The density `h` takes values in `[0, 1]`. -/
 lemma bump_mem (x : ℝ) : bump x ∈ Icc (0 : ℝ) 1 :=
   ⟨le_min zero_le_one infDist_nonneg, min_le_left _ _⟩
 
+/-- `h = 0` on the strips of even index. -/
 lemma bump_eq_zero {k : ℕ} (hk : Even k) {x : ℝ} (hx : x ∈ Icc ((4 : ℝ) ^ k) (4 ^ (k + 1))) :
     bump x = 0 := by
   have h : x ∈ oddStripsᶜ := by
@@ -57,6 +60,7 @@ lemma bump_eq_zero {k : ℕ} (hk : Even k) {x : ℝ} (hx : x ∈ Icc ((4 : ℝ) 
     exact Nat.not_even_iff_odd.2 hm hk
   rw [bump, infDist_zero_of_mem h, min_eq_right zero_le_one]
 
+/-- `h = 1` on the strips of odd index, away from their ends. -/
 lemma bump_eq_one {k : ℕ} (hk : Odd k) {x : ℝ}
     (hx : x ∈ Icc ((4 : ℝ) ^ k + 1) (4 ^ (k + 1) - 1)) : bump x = 1 := by
   have h0 : (0 : ℝ) ∈ oddStripsᶜ := by
@@ -70,20 +74,25 @@ lemma bump_eq_one {k : ℕ} (hk : Odd k) {x : ℝ}
   · linarith [hx.1]
   · linarith [hx.2]
 
+/-- `F'' = 12 h`. -/
 lemma hasDerivAt_profileDeriv (x : ℝ) : HasDerivAt profileDeriv (12 * bump x) x :=
   ((continuous_const.mul continuous_bump).integral_hasStrictDerivAt 0 x).hasDerivAt
 
+/-- `F'` is continuous. -/
 lemma continuous_profileDeriv : Continuous profileDeriv :=
   continuous_iff_continuousAt.2 fun x ↦ (hasDerivAt_profileDeriv x).continuousAt
 
+/-- `profileDeriv` is the derivative of `F`. -/
 lemma hasDerivAt_profile (x : ℝ) : HasDerivAt profile (profileDeriv x) x :=
   (continuous_profileDeriv.integral_hasStrictDerivAt 0 x).hasDerivAt
 
+/-- `F'` is `C¹`. -/
 lemma contDiff_profileDeriv : ContDiff ℝ 1 profileDeriv := by
   refine contDiff_one_iff_deriv.2 ⟨fun x ↦ (hasDerivAt_profileDeriv x).differentiableAt, ?_⟩
   rw [funext fun x ↦ (hasDerivAt_profileDeriv x).deriv]
   exact continuous_const.mul continuous_bump
 
+/-- `F` is `C²`. -/
 lemma contDiff_profile : ContDiff ℝ 2 profile := by
   rw [show (2 : WithTop ℕ∞) = 1 + 1 from rfl, contDiff_succ_iff_deriv]
   refine ⟨fun x ↦ (hasDerivAt_profile x).differentiableAt, by simp, ?_⟩
@@ -134,15 +143,18 @@ lemma profile_add {s x₀ D t : ℝ} (h : ∀ x ∈ Icc (x₀ - D) (x₀ + D), b
 def reCoord : Cn 1 →L[ℝ] ℝ :=
   reCLM.comp ((EuclideanSpace.proj (0 : Fin 1) : Cn 1 →L[ℂ] ℂ).restrictScalars ℝ)
 
+/-- `reCoord` is the real part of the coordinate. -/
 @[simp]
 lemma reCoord_apply (z : Cn 1) : reCoord z = (z 0).re := rfl
 
 /-- The weight of the counterexample. -/
 def weight (z : Cn 1) : ℝ := ‖z‖ ^ 2 + profile (z 0).re
 
+/-- The norm on `ℂ¹` is the modulus of the coordinate. -/
 lemma norm_sq_one (v : Cn 1) : ‖v‖ ^ 2 = ‖v 0‖ ^ 2 := by
   rw [EuclideanSpace.norm_sq_eq, Fin.sum_univ_one]
 
+/-- The real part of the coordinate is bounded by the norm. -/
 lemma abs_re_le_norm (v : Cn 1) : |(v 0).re| ≤ ‖v‖ :=
   (Complex.abs_re_le_norm _).trans (PiLp.norm_apply_le v 0)
 
@@ -160,6 +172,7 @@ lemma fderiv_fderiv_comp_reCoord (z v w : Cn 1) :
     fun y ↦ (profileDeriv ∘ reCoord) y • reCoord from rfl, h2.fderiv]
   simp
 
+/-- The Levi form of the weight is `1 + 3 h`. -/
 lemma levi_weight (z v : Cn 1) :
     levi weight z v = (1 + 3 * bump (z 0).re) * ‖v‖ ^ 2 := by
   have hF : ContDiff ℝ 2 fun x ↦ profile (reCoord x) := contDiff_profile.comp reCoord.contDiff
@@ -172,6 +185,7 @@ lemma levi_weight (z v : Cn 1) :
   rw [hI, reCoord_apply, reCoord_apply]
   ring
 
+/-- The weight has curvature between `1` and `4`. -/
 lemma isWeight_weight : IsWeight 1 4 weight := by
   refine isWeight_of_levi_mem one_pos ?_ fun z v ↦ ?_
   · exact ((contDiff_id.norm_sq ℂ).add (contDiff_profile.comp reCoord.contDiff))
@@ -203,6 +217,7 @@ lemma exists_weight_add {s D : ℝ} (w : Cn 1)
 /-- The weight `c ‖z‖²`. -/
 def gauss (c : ℝ) (z : Cn 1) : ℝ := c * ‖z‖ ^ 2
 
+/-- `c ‖z‖²` with `c ∈ [1, 4]` is a weight with the same bounds. -/
 lemma isWeight_gauss {c : ℝ} (h1 : 1 ≤ c) (h4 : c ≤ 4) : IsWeight 1 4 (gauss c) := by
   refine isWeight_of_levi_mem one_pos (contDiff_const.mul (contDiff_id.norm_sq ℂ)) fun z v ↦ ?_
   have h : levi (gauss c) z v = c * ‖v‖ ^ 2 := by
@@ -217,6 +232,7 @@ lemma isWeight_gauss {c : ℝ} (h1 : 1 ≤ c) (h4 : c ≤ 4) : IsWeight 1 4 (gau
 /-- The diagonal value at the origin of the kernel of the weight `‖z‖²`. -/
 def kappa : ℝ := (fockKernel (gauss 1) 0 0).re
 
+/-- `κ > 0`. -/
 lemma kappa_pos : 0 < kappa := by
   obtain ⟨c, C, hc, -, h⟩ := exists_kernel_bounds 1 one_pos 4
   have h0 := (h _ (isWeight_gauss le_rfl (by norm_num))).1 0
@@ -251,6 +267,7 @@ private lemma memFock_comp_smul {φ ψ : Cn 1 → ℝ} (hφ : Continuous φ) (h�
   refine (hi.comp_smul hc).congr (.of_forall fun z ↦ ?_)
   simp only [he, h]
 
+/-- The diagonal value at `0` for the weight `4 ‖z‖²` is `4 κ`. -/
 lemma fockKernel_gauss_four : (fockKernel (gauss 4) 0 0).re = 4 * kappa := by
   have h1 := isWeight_gauss le_rfl (by norm_num : (1 : ℝ) ≤ 4)
   have h4 := isWeight_gauss (by norm_num : (1 : ℝ) ≤ 4) le_rfl
@@ -282,6 +299,7 @@ lemma fockKernel_gauss_four : (fockKernel (gauss 4) 0 0).re = 4 * kappa := by
   rw [(isReproducingKernel_fockKernel h4).eq h4.continuous h]
   simp [kappa]
 
+/-- The diagonal value at `0` for the weight `(1 + 3 s) ‖z‖²`, `s ∈ {0, 1}`. -/
 lemma fockKernel_gauss {s : ℝ} (hs : s = 0 ∨ s = 1) :
     (fockKernel (gauss (1 + 3 * s)) 0 0).re = (1 + 3 * s) * kappa := by
   rcases hs with rfl | rfl

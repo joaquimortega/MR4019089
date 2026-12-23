@@ -6,7 +6,6 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import StrictDensity.Fock.Local
-import TauCeti.Analysis.Complex.UniformLimit
 
 /-!
 # The reproducing kernel of `A²_φ`
@@ -34,10 +33,6 @@ open FH
 variable {n : ℕ}
 
 /-! ### The weighted functions `f e^{-φ}` in `L²` -/
-
-private lemma continuous_mul_exp_neg {φ : Cn n → ℝ} (hφ : Continuous φ) {f : Cn n → ℂ}
-    (hf : Continuous f) : Continuous fun z ↦ f z * (Real.exp (-φ z) : ℂ) :=
-  hf.mul (continuous_ofReal.comp hφ.neg.rexp)
 
 /-- `f ∈ A²_φ` gives `f e^{-φ} ∈ L²`. -/
 theorem memLp_two_of_memFock {φ : Cn n → ℝ} (hφ : Continuous φ) {f : Cn n → ℂ}
@@ -114,8 +109,7 @@ theorem exists_norm_le_exp_mul_norm {m M : ℝ} {φ : Cn n → ℝ} (hφ : IsWei
         hF.aestronglyMeasurable, ← ENNReal.rpow_natCast, ← ENNReal.rpow_mul]
     norm_num only [ENNReal.toReal_ofNat, ENNReal.rpow_one]
     congr 1 with w
-    rw [← ofReal_norm, norm_mul, Complex.norm_real, Real.norm_of_nonneg
-      (Real.exp_pos _).le]
+    rw [← ofReal_norm, norm_mul_ofReal_exp]
   have h := (hC m φ hφ g z hg.differentiableOn).trans (mul_le_mul_right hle _)
   rw [← ENNReal.ofReal_coe_nnreal, ← ENNReal.ofReal_mul C.coe_nonneg,
     ENNReal.ofReal_rpow_of_nonneg (by positivity) two_pos.le,
@@ -170,6 +164,7 @@ theorem isClosed_fockSubmodule {m M : ℝ} {φ : Cn n → ℝ} (hφ : IsWeight m
   simp only [h₂]
   exact ((hf z).comp hσ.tendsto_atTop).mul_const _
 
+/-- The space `A²_φ` has a reproducing kernel. -/
 theorem exists_isReproducingKernel {m M : ℝ} {φ : Cn n → ℝ} (hφ : IsWeight m M φ) :
     ∃ K, IsReproducingKernel φ K := by
   obtain ⟨C, -, hC⟩ := exists_norm_le_exp_mul_norm hφ
@@ -209,6 +204,7 @@ theorem exists_isReproducingKernel {m M : ℝ} {φ : Cn n → ℝ} (hφ : IsWeig
     rw [← congrFun h1 w, ← hk w h, Submodule.coe_inner]
     exact inner_eq_integral_of_ae (hrep (k w)) hF.coeFn_toLp
 
+/-- The reproducing kernel of `A²_φ` is unique. -/
 theorem IsReproducingKernel.eq {φ : Cn n → ℝ} (hφ : Continuous φ) {K K' : Cn n → Cn n → ℂ}
     (h : IsReproducingKernel φ K) (h' : IsReproducingKernel φ K') : K = K' := by
   funext z w
@@ -239,6 +235,7 @@ theorem IsReproducingKernel.eq {φ : Cn n → ℝ} (hφ : Continuous φ) {K K' :
     simp
   exact sub_eq_zero.1 (congrFun this z)
 
+/-- `fockKernel` is the reproducing kernel of `A²_φ`. -/
 theorem isReproducingKernel_fockKernel {m M : ℝ} {φ : Cn n → ℝ} (hφ : IsWeight m M φ) :
     IsReproducingKernel φ (fockKernel φ) := by
   have h := exists_isReproducingKernel hφ
@@ -276,10 +273,12 @@ theorem inner_kerLp_kerLp (hφ : IsWeight m M φ) (z w : Cn n) :
     inner ℂ (kerLp hφ z) (kerLp hφ w) = fockKernel φ z w :=
   inner_kerLp hφ ((isReproducingKernel_fockKernel hφ).memFock w) (coeFn_kerLp hφ w) z
 
+/-- The kernel is Hermitian. -/
 theorem fockKernel_conj (hφ : IsWeight m M φ) (z w : Cn n) :
     fockKernel φ w z = conj (fockKernel φ z w) := by
   rw [← inner_kerLp_kerLp hφ, ← inner_kerLp_kerLp hφ, inner_conj_symm]
 
+/-- The kernel is holomorphic in the first variable. -/
 theorem differentiable_fockKernel (hφ : IsWeight m M φ) (w : Cn n) :
     Differentiable ℂ fun z ↦ fockKernel φ z w :=
   ((isReproducingKernel_fockKernel hφ).memFock w).1
@@ -337,6 +336,7 @@ theorem continuous_kerLp (hφ : IsWeight m M φ) : Continuous (kerLp hφ) := by
   exact squeeze_zero' (.of_forall fun _ ↦ norm_nonneg _)
     (eventually_of_mem (ball_mem_nhds w₀ one_pos) hlip) hlim
 
+/-- The kernel is jointly continuous. -/
 theorem continuous_fockKernel (hφ : IsWeight m M φ) :
     Continuous fun q : Cn n × Cn n ↦ fockKernel φ q.1 q.2 := by
   simp only [← inner_kerLp_kerLp hφ]
@@ -360,40 +360,28 @@ theorem sq_norm_le_fockKernel (hφ : IsWeight m M φ) {f : Cn n → ℂ} (hf : M
     ← norm_sq_eq_integral_of_ae hF.coeFn_toLp, ← mul_pow]
   exact pow_le_pow_left₀ (norm_nonneg _) h 2
 
-/-- Translation and change of gauge of a weight. -/
-theorem IsWeight_translate (hφ : IsWeight m M φ) (ζ : Cn n) {H : Cn n → ℂ}
-    (hH : Differentiable ℂ H) : IsWeight m M fun z ↦ φ (z - ζ) + (H z).re := by
-  have hHs : ContDiff ℝ 2 fun z ↦ (H z).re :=
-    Complex.reCLM.contDiff.comp
-      ((hH.contDiff_of_finiteDimensional (n := 2)).restrict_scalars ℝ)
-  have hHa (z : Cn n) : AnalyticAt ℂ H z :=
-    (hH.contDiff_of_finiteDimensional (n := (⊤ : WithTop ℕ∞))).contDiffAt.analyticAt
-  have hcont : Continuous fun z ↦ φ (z - ζ) + (H z).re :=
-    (hφ.continuous.comp (continuous_id.sub continuous_const)).add hHs.continuous
-  -- the pluriharmonic term drops out and the other one is translated
-  have key (χ : Cn n → ℝ) (hχ : IsTest univ χ) (v : Cn n) :
-      ∫ z, (φ (z - ζ) + (H z).re) * levi χ z v =
-        ∫ z, φ z * levi (fun y ↦ χ (y - -ζ)) z v := by
-    have h1 : Integrable fun z ↦ φ (z - ζ) * levi χ z v :=
-      integrable_mul_levi (hφ.continuous.comp
-        (continuous_id.sub continuous_const)).locallyIntegrable hχ v
-    have h2 : Integrable fun z ↦ (H z).re * levi χ z v :=
-      integrable_mul_levi hHs.continuous.locallyIntegrable hχ v
-    have h3 : ∫ z, (H z).re * levi χ z v = 0 := by
-      rw [integral_mul_levi isOpen_univ hHs.contDiffOn hχ v]
-      simp [levi_re_eq_zero (hHa _)]
-    simp only [add_mul]
-    rw [integral_add h1 h2, h3, add_zero,
-      ← integral_add_right_eq_self (fun z ↦ φ (z - ζ) * levi χ z v) ζ]
+/-- A translate of a weight is a weight. -/
+private theorem isWeight_comp_sub (hφ : IsWeight m M φ) (ζ : Cn n) :
+    IsWeight m M fun z ↦ φ (z - ζ) := by
+  have key (χ : Cn n → ℝ) (v : Cn n) :
+      ∫ z, φ (z - ζ) * levi χ z v = ∫ z, φ z * levi (fun y ↦ χ (y - -ζ)) z v := by
+    rw [← integral_add_right_eq_self (fun z ↦ φ (z - ζ) * levi χ z v) ζ]
     simp only [add_sub_cancel_right]
     congr 1 with x
     rw [levi_comp_sub, sub_neg_eq_add]
   have hint (χ : Cn n → ℝ) : ∫ z, χ (z - -ζ) = ∫ z, χ z := integral_sub_right_eq_self χ (-ζ)
-  refine ⟨hcont, hφ.pos, fun χ hχ h0 v ↦ ?_, fun χ hχ h0 v ↦ ?_⟩
-  · rw [key χ hχ, ← hint χ]
+  refine ⟨hφ.continuous.comp (continuous_id.sub continuous_const), hφ.pos,
+    fun χ hχ h0 v ↦ ?_, fun χ hχ h0 v ↦ ?_⟩
+  · rw [key, ← hint χ]
     exact hφ.le_integral _ (hχ.comp_sub_univ _) (fun z ↦ h0 _) v
-  · rw [key χ hχ, ← hint χ]
+  · rw [key, ← hint χ]
     exact hφ.integral_le _ (hχ.comp_sub_univ _) (fun z ↦ h0 _) v
+
+/-- Translation and change of gauge of a weight. -/
+theorem IsWeight_translate (hφ : IsWeight m M φ) (ζ : Cn n) {H : Cn n → ℂ}
+    (hH : Differentiable ℂ H) : IsWeight m M fun z ↦ φ (z - ζ) + (H z).re := by
+  simpa only [Pi.neg_apply, neg_re, sub_neg_eq_add] using
+    (isWeight_comp_sub hφ ζ).sub_re (H := -H) hH.neg
 
 /-! ### The isometry `f ↦ e^H f(· - ζ)` -/
 
@@ -484,6 +472,7 @@ theorem fockKernel_translate (hφ : IsWeight m M φ) (ζ : Cn n) {H : Cn n → �
         (Real.exp (-2 * φ x) : ℂ)) ζ, ← hK.reproduces f hF]
   exact congrFun₂ ((isReproducingKernel_fockKernel hψ).eq hψ.continuous h) z w
 
+/-- The modulus of the normalized kernel of a translated weight. -/
 theorem norm_normKernel_translate (hφ : IsWeight m M φ) (ζ : Cn n) {H : Cn n → ℂ}
     (hH : Differentiable ℂ H) (z w : Cn n) :
     ‖normKernel (fun x ↦ φ (x - ζ) + (H x).re) z w‖ = ‖normKernel φ (z - ζ) (w - ζ)‖ := by
@@ -505,6 +494,7 @@ theorem IsWeight_const_mul (hφ : IsWeight m M φ) {t : ℝ} (ht : 0 < t) :
     exact mul_le_mul_of_nonneg_left (by simpa only [mul_assoc] using hφ.integral_le χ hχ h0 v)
       ht.le
 
+/-- The bounds of a weight may be relaxed. -/
 theorem IsWeight_mono (hφ : IsWeight m M φ) {m' M' : ℝ} (hm' : 0 < m') (hm : m' ≤ m)
     (hM : M ≤ M') : IsWeight m' M' φ := by
   refine ⟨hφ.continuous, hm', fun χ hχ h0 v ↦ ?_, fun χ hχ h0 v ↦ ?_⟩

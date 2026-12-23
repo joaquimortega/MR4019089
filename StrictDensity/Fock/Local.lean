@@ -152,6 +152,72 @@ theorem exists_submean (n : ℕ) (M : ℝ) {r p : ℝ} (hr : 0 < r) (hp : 0 < p)
   rw [hA, two_mul, Real.exp_add]
   ring
 
+/-- The real part of an entire function is `C²` as a function of the real variables. -/
+theorem contDiff_re_of_differentiable {H : Cn n → ℂ} (hH : Differentiable ℂ H) :
+    ContDiff ℝ 2 fun x ↦ (H x).re :=
+  reCLM.contDiff.comp ((hH.contDiff_of_finiteDimensional (n := 2)).restrict_scalars ℝ)
+
+/-- A function with bounded Levi form is bounded at a point by its `L¹` norm on the unit ball
+around it: the sub-mean value inequality for `±q + M ‖· - z‖²`. -/
+private theorem abs_mul_integral_cutoff_le {M : ℝ} (hM : 0 ≤ M) {k : Cn n → ℝ}
+    (hk : IsCutoff (1 / 2) 1 k) {q : Cn n → ℝ} (hq : ContDiff ℝ 2 q)
+    (hlevi : ∀ x v, |levi q x v| ≤ M * ‖v‖ ^ 2) (z : Cn n) :
+    |q z| * (∫ ζ, k ζ) ≤ (∫ x in ball z 1, |q x|) + M * ∫ ζ, k ζ := by
+  have hkey : ∀ s : ℝ, |s| = 1 → s * q z * (∫ ζ, k ζ) ≤
+      (∫ x in ball z 1, |q x|) + M * ∫ ζ, k ζ := by
+    intro s hs
+    set u : Cn n → ℝ := fun x ↦ s * q x + M * ‖x - z‖ ^ 2 with hu
+    have hsq : ContDiff ℝ 2 fun x ↦ s * q x := contDiff_const.mul hq
+    have huc : ContDiff ℝ 2 u := hsq.add (contDiff_const.mul (contDiff_norm_sub_sq z))
+    have hulevi : ∀ x v, 0 ≤ levi u x v := fun x v ↦ by
+      rw [hu, levi_add_const_mul_norm_sub_sq hsq.contDiffAt, levi_const_mul s hq.contDiffAt]
+      have h1 : |s * levi q x v| ≤ M * ‖v‖ ^ 2 := by
+        rw [abs_mul, hs, one_mul]
+        exact hlevi x v
+      linarith [(abs_le.1 h1).1]
+    have h := mul_integral_le_of_levi_nonneg hk.isCircledKernel (u := u) (z := z)
+      huc.contDiffOn fun x _ v ↦ hulevi x v
+    have huz : u z = s * q z := by simp [hu]
+    rw [huz] at h
+    refine h.trans ?_
+    have hi1 : Integrable fun ζ ↦ k ζ * |q (z + ζ)| :=
+      hk.isTest.integrable_mul_comp_add hq.continuous.abs z
+    have hi2 : Integrable fun ζ ↦ M * k ζ := hk.isTest.integrable.const_mul _
+    have h2 : (∫ ζ, k ζ * u (z + ζ)) ≤ ∫ ζ, (k ζ * |q (z + ζ)| + M * k ζ) := by
+      refine integral_mono (hk.isTest.integrable_mul_comp_add huc.continuous z) (hi1.add hi2)
+        fun ζ ↦ ?_
+      by_cases hζ : ζ ∈ tsupport k
+      · have hζ1 : ‖ζ‖ ≤ 1 := (mem_ball_zero_iff.1 (hk.isTest.tsupport_subset hζ)).le
+        have h3 : s * q (z + ζ) ≤ |q (z + ζ)| := by
+          refine (le_abs_self _).trans_eq ?_
+          rw [abs_mul, hs, one_mul]
+        have h4 : M * ‖ζ‖ ^ 2 ≤ M :=
+          mul_le_of_le_one_right hM (pow_le_one₀ (norm_nonneg _) hζ1)
+        simp only [hu, add_sub_cancel_left]
+        rw [mul_comm M (k ζ), ← mul_add]
+        exact mul_le_mul_of_nonneg_left (add_le_add h3 h4) (hk.mem_Icc ζ).1
+      · simp [image_eq_zero_of_notMem_tsupport hζ]
+    refine h2.trans ?_
+    rw [integral_add hi1 hi2, integral_const_mul]
+    refine add_le_add ?_ le_rfl
+    have htr : (∫ x in ball z 1, |q x|) = ∫ ζ in ball (0 : Cn n) 1, |q (z + ζ)| := by
+      have := (measurePreserving_add_left volume z).setIntegral_preimage_emb
+        (MeasurableEquiv.addLeft z).measurableEmbedding (fun x ↦ |q x|) (ball z 1)
+      rwa [preimage_add_ball, sub_self, eq_comm] at this
+    have hiq : IntegrableOn (fun ζ ↦ |q (z + ζ)|) (ball (0 : Cn n) 1) :=
+      ((hq.continuous.comp (continuous_const.add continuous_id)).abs.continuousOn
+        |>.integrableOn_compact (isCompact_closedBall 0 1)).mono_set ball_subset_closedBall
+    rw [htr, ← integral_indicator measurableSet_ball]
+    refine integral_mono hi1 (hiq.integrable_indicator measurableSet_ball) fun ζ ↦ ?_
+    by_cases hζ : ζ ∈ ball (0 : Cn n) 1
+    · rw [indicator_of_mem hζ]
+      exact mul_le_of_le_one_left (abs_nonneg _) (hk.mem_Icc ζ).2
+    · have : k ζ = 0 := image_eq_zero_of_notMem_tsupport fun h ↦ hζ (hk.isTest.tsupport_subset h)
+      simp [this, hζ]
+  have h1 := hkey 1 abs_one
+  have h2 := hkey (-1) (by rw [abs_neg, abs_one])
+  rcases abs_cases (q z) with ⟨h, -⟩ | ⟨h, -⟩ <;> rw [h] <;> linarith
+
 /-- Up to the real part of an entire function, a weight is bounded on each ball around `z₀` by a
 constant that depends only on the radius and on the upper bound of `√-1 ∂∂̄φ`. -/
 theorem exists_global_gauge (n : ℕ) (M : ℝ) :
@@ -182,8 +248,7 @@ theorem exists_global_gauge (n : ℕ) (M : ℝ) :
   set q : Cn n → ℝ := fun x ↦ ψ' x - (H x).re with hq
   have hHan : ∀ x, AnalyticAt ℂ H x := fun x ↦
     hH.differentiableOn.analyticAt_of_finiteDimensional univ_mem
-  have hReH : ContDiff ℝ 2 fun x ↦ (H x).re := contDiff_iff_contDiffAt.2 fun x ↦
-    reCLM.contDiff.contDiffAt.comp x (((hHan x).contDiffAt (n := 2)).restrict_scalars ℝ)
+  have hReH := contDiff_re_of_differentiable hH
   have hqc : ContDiff ℝ 2 q := (hψ'.of_le (by norm_cast)).sub hReH
   have hqlevi : ∀ x v, levi q x v = levi ψ' x v := fun x v ↦ by
     have h1 := levi_add (z := x) hqc.contDiffAt hReH.contDiffAt v
@@ -221,64 +286,9 @@ theorem exists_global_gauge (n : ℕ) (M : ℝ) :
       setIntegral_const, smul_eq_mul, mul_one, hvol] at h1
     refine h1.trans (add_le_add (mul_le_mul_of_nonneg_left ?_ (Real.exp_nonneg _)) le_rfl)
     exact (setIntegral_le_integral haint (.of_forall fun x ↦ by positivity)).trans haA
-  have hkey : ∀ s : ℝ, |s| = 1 → s * q z * (∫ ζ, k ζ) ≤
-      (∫ x in ball z 1, |q x|) + M' * ∫ ζ, k ζ := by
-    intro s hs
-    set u : Cn n → ℝ := fun x ↦ s * q x + M' * ‖x - z‖ ^ 2 with hu
-    have hsq : ContDiff ℝ 2 fun x ↦ s * q x := contDiff_const.mul hqc
-    have huc : ContDiff ℝ 2 u := hsq.add (contDiff_const.mul (contDiff_norm_sub_sq z))
-    have hulevi : ∀ x v, 0 ≤ levi u x v := fun x v ↦ by
-      rw [hu, levi_add_const_mul_norm_sub_sq hsq.contDiffAt, levi_const_mul s hqc.contDiffAt,
-        hqlevi]
-      have h1 : |s * levi ψ' x v| ≤ M' * ‖v‖ ^ 2 := by
-        rw [abs_mul, hs, one_mul]
-        exact hlevi' x v
-      linarith [(abs_le.1 h1).1]
-    have h := mul_integral_le_of_levi_nonneg hk.isCircledKernel (u := u) (z := z)
-      huc.contDiffOn fun x _ v ↦ hulevi x v
-    have huz : u z = s * q z := by simp [hu]
-    rw [huz] at h
-    refine h.trans ?_
-    have hi1 : Integrable fun ζ ↦ k ζ * |q (z + ζ)| :=
-      hk.isTest.integrable_mul_comp_add hqc.continuous.abs z
-    have hi2 : Integrable fun ζ ↦ M' * k ζ := hk.isTest.integrable.const_mul _
-    have h2 : (∫ ζ, k ζ * u (z + ζ)) ≤ ∫ ζ, (k ζ * |q (z + ζ)| + M' * k ζ) := by
-      refine integral_mono (hk.isTest.integrable_mul_comp_add huc.continuous z) (hi1.add hi2)
-        fun ζ ↦ ?_
-      by_cases hζ : ζ ∈ tsupport k
-      · have hζ1 : ‖ζ‖ ≤ 1 := (mem_ball_zero_iff.1 (hk.isTest.tsupport_subset hζ)).le
-        have h3 : s * q (z + ζ) ≤ |q (z + ζ)| := by
-          refine (le_abs_self _).trans_eq ?_
-          rw [abs_mul, hs, one_mul]
-        have h4 : M' * ‖ζ‖ ^ 2 ≤ M' :=
-          mul_le_of_le_one_right hM0 (pow_le_one₀ (norm_nonneg _) hζ1)
-        simp only [hu, add_sub_cancel_left]
-        rw [mul_comm M' (k ζ), ← mul_add]
-        exact mul_le_mul_of_nonneg_left (add_le_add h3 h4) (hk.mem_Icc ζ).1
-      · simp [image_eq_zero_of_notMem_tsupport hζ]
-    refine h2.trans ?_
-    rw [integral_add hi1 hi2, integral_const_mul]
-    refine add_le_add ?_ le_rfl
-    have htr : (∫ x in ball z 1, |q x|) = ∫ ζ in ball (0 : Cn n) 1, |q (z + ζ)| := by
-      have := (measurePreserving_add_left volume z).setIntegral_preimage_emb
-        (MeasurableEquiv.addLeft z).measurableEmbedding (fun x ↦ |q x|) (ball z 1)
-      rwa [preimage_add_ball, sub_self, eq_comm] at this
-    have hiq : IntegrableOn (fun ζ ↦ |q (z + ζ)|) (ball (0 : Cn n) 1) :=
-      ((hqc.continuous.comp (continuous_const.add continuous_id)).abs.continuousOn
-        |>.integrableOn_compact (isCompact_closedBall 0 1)).mono_set ball_subset_closedBall
-    rw [htr, ← integral_indicator measurableSet_ball]
-    refine integral_mono hi1 (hiq.integrable_indicator measurableSet_ball) fun ζ ↦ ?_
-    by_cases hζ : ζ ∈ ball (0 : Cn n) 1
-    · rw [indicator_of_mem hζ]
-      exact mul_le_of_le_one_left (abs_nonneg _) (hk.mem_Icc ζ).2
-    · have : k ζ = 0 := image_eq_zero_of_notMem_tsupport fun h ↦ hζ (hk.isTest.tsupport_subset h)
-      simp [this, hζ]
   have hqz : |q z| ≤ (Real.exp ((R + 1) ^ 2) * A + V) / (∫ ζ, k ζ) + M' := by
-    have h1 := hkey 1 abs_one
-    have h2 := hkey (-1) (by rw [abs_neg, abs_one])
+    have h3 := abs_mul_integral_cutoff_le hM0 hk hqc (fun x v ↦ (hqlevi x v).symm ▸ hlevi' x v) z
     rw [div_add' _ _ _ hK.ne', le_div_iff₀ hK]
-    have h3 : |q z| * (∫ ζ, k ζ) ≤ (∫ x in ball z 1, |q x|) + M' * ∫ ζ, k ζ := by
-      rcases abs_cases (q z) with ⟨h, -⟩ | ⟨h, -⟩ <;> rw [h] <;> linarith
     exact h3.trans (add_le_add hbound le_rfl)
   have h4 : |φ (z₀ + z) - ψ' z| ≤ 1 := by
     rw [abs_sub_comm]
@@ -295,8 +305,7 @@ theorem _root_.FH.IsWeight.sub_re {m M : ℝ} {φ : Cn n → ℝ} (hφ : IsWeigh
     {H : Cn n → ℂ} (hH : Differentiable ℂ H) : IsWeight m M fun x ↦ φ x - (H x).re := by
   have hHan : ∀ x, AnalyticAt ℂ H x := fun x ↦
     hH.differentiableOn.analyticAt_of_finiteDimensional univ_mem
-  have hReH : ContDiff ℝ 2 fun x ↦ (H x).re := contDiff_iff_contDiffAt.2 fun x ↦
-    reCLM.contDiff.contDiffAt.comp x (((hHan x).contDiffAt (n := 2)).restrict_scalars ℝ)
+  have hReH := contDiff_re_of_differentiable hH
   have key : ∀ χ : Cn n → ℝ, IsTest univ χ → ∀ v : Cn n,
       ∫ z, (φ z - (H z).re) * levi χ z v = ∫ z, φ z * levi χ z v := fun χ hχ v ↦ by
     have h0 : ∫ z, (H z).re * levi χ z v = 0 := by
@@ -400,7 +409,7 @@ theorem exists_modulus (n : ℕ) (M C : ℝ) {ε : ℝ} (hε : 0 < ε) :
   exact abs_le.2 ⟨by linarith, by linarith⟩
 
 /-- The gauge of `exists_global_gauge` centred at the point itself. -/
-private theorem exists_gauge_ball {m M : ℝ} {φ : Cn n → ℝ} (_hφ : IsWeight m M φ) {C : ℝ → ℝ}
+private theorem exists_gauge_ball {φ : Cn n → ℝ} {C : ℝ → ℝ}
     {z₀ : Cn n} (h : ∃ H : Cn n → ℂ, Differentiable ℂ H ∧
       ∀ R : ℝ, ∀ z ∈ ball (0 : Cn n) R, |φ (z₀ + z) - (H z).re| ≤ C R) (R : ℝ) :
     ∃ H : Cn n → ℂ, Differentiable ℂ H ∧ ∀ x ∈ ball z₀ R, |φ x - (H x).re| ≤ C R := by
@@ -441,7 +450,7 @@ theorem exists_abs_sub_le (n : ℕ) (M : ℝ) {ε : ℝ} (hε : 0 < ε) :
   have hzw1 : dist z w ≤ δ₁ := hzw.trans ((min_le_left _ _).trans (min_le_left _ _))
   have hzw2 : dist z w ≤ δ₂ := hzw.trans ((min_le_left _ _).trans (min_le_right _ _))
   have hzw8 : dist z w ≤ 1 / 8 := hzw.trans (min_le_right _ _)
-  obtain ⟨H, hH, hgauge⟩ := exists_gauge_ball hφ (hCg m φ hφ z) 2
+  obtain ⟨H, hH, hgauge⟩ := exists_gauge_ball (hCg m φ hφ z) 2
   set u : Cn n → ℝ := fun x ↦ φ x - (H x).re with hu
   set g : Cn n → ℂ := fun x ↦ f x * Complex.exp (-H x) with hg
   have hgd : Differentiable ℂ g := hf.mul hH.neg.cexp
@@ -542,7 +551,7 @@ theorem exists_le_mul_dist (n : ℕ) (M : ℝ) :
   · refine (hS z).trans (le_mul_of_one_le_left hS0 ?_)
     nlinarith [mul_pos hE0 hE0]
   rw [not_le] at hzw
-  obtain ⟨H, hH, hgauge⟩ := exists_gauge_ball hφ (hCg m φ hφ w) 2
+  obtain ⟨H, hH, hgauge⟩ := exists_gauge_ball (hCg m φ hφ w) 2
   set u : Cn n → ℝ := fun x ↦ φ x - (H x).re with hu
   set g : Cn n → ℂ := fun x ↦ f x * Complex.exp (-H x) with hg
   have hgd : Differentiable ℂ g := hf.mul hH.neg.cexp
@@ -576,18 +585,25 @@ theorem exists_le_mul_dist (n : ℕ) (M : ℝ) :
         exact mul_le_mul_of_nonneg_right (by linarith) this
     _ = (8 * (E * E) + 8) * dist z w * S := by ring
 
+/-- The weighted function `f e^{-φ}` is continuous. -/
+theorem continuous_mul_exp_neg {φ : Cn n → ℝ} (hφ : Continuous φ) {f : Cn n → ℂ}
+    (hf : Continuous f) : Continuous fun z ↦ f z * (Real.exp (-φ z) : ℂ) :=
+  hf.mul (continuous_ofReal.comp hφ.neg.rexp)
+
+/-- The norm of a complex number times a real exponential. -/
+theorem norm_mul_ofReal_exp (a : ℂ) (x : ℝ) : ‖a * (Real.exp x : ℂ)‖ = ‖a‖ * Real.exp x := by
+  rw [norm_mul, Complex.norm_of_nonneg (Real.exp_nonneg _)]
+
 /-- The norm of `A^p_φ` is the `L^p` norm of `f e^{-φ}`, also for `p = ∞`. -/
 theorem fockNorm_eq_eLpNorm {φ : Cn n → ℝ} (hφ : Continuous φ) {f : Cn n → ℂ} (hf : Continuous f)
     (p : ℝ≥0∞) :
     fockNorm φ p f = eLpNorm (fun z ↦ f z * (Real.exp (-φ z) : ℂ)) p volume := by
-  have hg : Continuous fun z ↦ f z * (Real.exp (-φ z) : ℂ) :=
-    hf.mul (continuous_ofReal.comp (Real.continuous_exp.comp hφ.neg))
+  have hg := continuous_mul_exp_neg hφ hf
   have hw : Continuous fun z ↦ ‖f z‖ * Real.exp (-φ z) :=
     hf.norm.mul (Real.continuous_exp.comp hφ.neg)
-  have hnorm : ∀ z, ‖f z * (Real.exp (-φ z) : ℂ)‖ = ‖f z‖ * Real.exp (-φ z) := fun z ↦ by
-    rw [norm_mul, Complex.norm_of_nonneg (Real.exp_nonneg _)]
   have henorm : ∀ z, ‖f z * (Real.exp (-φ z) : ℂ)‖ₑ =
-      ENNReal.ofReal (‖f z‖ * Real.exp (-φ z)) := fun z ↦ by rw [← ofReal_norm, hnorm]
+      ENNReal.ofReal (‖f z‖ * Real.exp (-φ z)) := fun z ↦ by
+    rw [← ofReal_norm, norm_mul_ofReal_exp]
   unfold fockNorm
   split_ifs with hp
   · rw [hp, eLpNorm_exponent_top hg.aestronglyMeasurable, eLpNormEssSup]
@@ -603,13 +619,14 @@ theorem fockNorm_eq_eLpNorm {φ : Cn n → ℝ} (hφ : Continuous φ) {f : Cn n 
       with x hx
     exact not_lt.2 hx
   · exact eLpNorm_congr_norm_ae hw.aestronglyMeasurable hg.aestronglyMeasurable
-      (.of_forall fun z ↦ by rw [hnorm, Real.norm_of_nonneg (by positivity)])
+      (.of_forall fun z ↦ by rw [norm_mul_ofReal_exp, Real.norm_of_nonneg (by positivity)])
 
+/-- `seqNorm` is the `lpNorm` of the weighted data. -/
 theorem seqNorm_eq_lpNorm (φ : Cn n → ℝ) (p : ℝ≥0∞) (Λ : Set (Cn n)) (a : Cn n → ℂ) :
     seqNorm φ p Λ a = lpNorm p fun x : Λ ↦ a x * (Real.exp (-φ x) : ℂ) := by
   have henorm : ∀ x, ‖a x * (Real.exp (-φ x) : ℂ)‖ₑ =
       ENNReal.ofReal (‖a x‖ * Real.exp (-φ x)) := fun x ↦ by
-    rw [← ofReal_norm, norm_mul, Complex.norm_of_nonneg (Real.exp_nonneg _)]
+    rw [← ofReal_norm, norm_mul_ofReal_exp]
   unfold seqNorm lpNorm
   simp only [henorm]
   split_ifs
@@ -767,6 +784,56 @@ theorem exists_le_fockNorm (n : ℕ) (M : ℝ) {p : ℝ≥0∞} (hp : 1 ≤ p) :
   rwa [ENNReal.rpow_rpow_inv hq.ne', ENNReal.mul_rpow_of_nonneg _ _ (inv_nonneg.2 hq.le),
     ← h1, ← ENNReal.coe_rpow_of_nonneg _ (inv_nonneg.2 hq.le)] at h3
 
+/-- The data that can be interpolated with norm at most `k` form a closed set of `ℓ^p(Λ)`, by
+Montel's theorem. -/
+private theorem isClosed_setOf_interpolable {φ : Cn n → ℝ} (hφ : Continuous φ) {p : ℝ≥0∞}
+    [Fact (1 ≤ p)] (hp0 : p ≠ 0) {C₀ : ℝ≥0}
+    (hC₀ : ∀ f : Cn n → ℂ, Differentiable ℂ f → ∀ z,
+      ENNReal.ofReal (‖f z‖ * Real.exp (-φ z)) ≤ C₀ * fockNorm φ p f) (Λ : Set (Cn n)) (k : ℕ) :
+    IsClosed {b : lp (fun _ : Λ ↦ ℂ) p | ∃ f, MemFock φ p f ∧ fockNorm φ p f ≤ k ∧
+      ∀ x : Λ, f x = b x * (Real.exp (φ x) : ℂ)} := by
+  refine IsSeqClosed.isClosed fun b b₀ hb hlim ↦ ?_
+  choose f hf hfk hfv using hb
+  have hbdd : TauCeti.IsLocallyBoundedOn f univ := by
+    rw [TauCeti.isLocallyBoundedOn_def]
+    intro K _ hK
+    obtain ⟨A, hA⟩ := hK.bddAbove_image hφ.continuousOn
+    refine ⟨C₀ * k * Real.exp A, fun j z hz ↦ ?_⟩
+    have h1 : ENNReal.ofReal (‖f j z‖ * Real.exp (-φ z)) ≤ ENNReal.ofReal (C₀ * k) := by
+      rw [ENNReal.ofReal_mul C₀.coe_nonneg, ENNReal.ofReal_coe_nnreal, ENNReal.ofReal_natCast]
+      exact (hC₀ _ (hf j).1 z).trans (mul_le_mul_right (hfk j) _)
+    rw [ENNReal.ofReal_le_ofReal_iff (by positivity)] at h1
+    have h2 : ‖f j z‖ = ‖f j z‖ * Real.exp (-φ z) * Real.exp (φ z) := by
+      rw [mul_assoc, ← Real.exp_add, neg_add_cancel, Real.exp_zero, mul_one]
+    rw [h2]
+    exact mul_le_mul h1 (Real.exp_le_exp.2 (hA (mem_image_of_mem φ hz))) (Real.exp_nonneg _)
+      (by positivity)
+  obtain ⟨σ, G, hσ, hG, hGlim⟩ := TauCeti.montel isOpen_univ
+    (fun j ↦ (hf j).1.differentiableOn) hbdd
+  have hGd : Differentiable ℂ G := differentiableOn_univ.1 hG
+  have hpt : ∀ z, Tendsto (fun j ↦ f (σ j) z) atTop (𝓝 (G z)) := fun z ↦
+    hGlim.tendsto_at (mem_univ z)
+  have hGk : fockNorm φ p G ≤ k := by
+    have hm : ∀ F : Cn n → ℂ, Continuous F →
+        AEStronglyMeasurable (fun z ↦ F z * (Real.exp (-φ z) : ℂ)) volume := fun F hF ↦
+      (hF.mul (continuous_ofReal.comp
+        (Real.continuous_exp.comp hφ.neg))).aestronglyMeasurable
+    rw [fockNorm_eq_eLpNorm hφ hGd.continuous]
+    refine (Lp.eLpNorm_lim_le_liminf_eLpNorm (fun j ↦ hm _ (hf (σ j)).1.continuous) _
+      (hm _ hGd.continuous) (.of_forall fun z ↦ (hpt z).mul_const _)).trans ?_
+    refine liminf_le_of_frequently_le' (.of_forall fun j ↦ ?_)
+    rw [← fockNorm_eq_eLpNorm hφ (hf (σ j)).1.continuous]
+    exact hfk _
+  refine ⟨G, ⟨hGd, hGk.trans_lt (ENNReal.natCast_lt_top k)⟩, hGk, fun x ↦ ?_⟩
+  have hcoord : Tendsto (fun j ↦ b (σ j) x) atTop (𝓝 (b₀ x)) := by
+    have h1 := hlim.comp hσ.tendsto_atTop
+    rw [tendsto_iff_norm_sub_tendsto_zero] at h1 ⊢
+    refine squeeze_zero (fun _ ↦ norm_nonneg _) (fun j ↦ ?_) h1
+    exact lp.norm_apply_le_norm hp0 (b (σ j) - b₀) x
+  refine tendsto_nhds_unique (hpt x) ?_
+  simp only [hfv]
+  exact hcoord.mul_const _
+
 /-- The constant of interpolation: the interpolating function can be chosen with a norm controlled
 by the norm of the data (p. 2 of the paper). -/
 theorem exists_interpolation_constant {m M : ℝ} {φ : Cn n → ℝ} (hφ : IsWeight m M φ) {p : ℝ≥0∞}
@@ -794,49 +861,8 @@ theorem exists_interpolation_constant {m M : ℝ} {φ : Cn n → ℝ} (hφ : IsW
     refine mem_iUnion.2 ⟨k, f, hf, hk.le, fun x ↦ ?_⟩
     rw [hfa x x.property]
     simp [ha]
-  have hclosed : ∀ k, IsClosed (Y k) := by
-    intro k
-    refine IsSeqClosed.isClosed fun b b₀ hb hlim ↦ ?_
-    choose f hf hfk hfv using hb
-    have hbdd : TauCeti.IsLocallyBoundedOn f univ := by
-      rw [TauCeti.isLocallyBoundedOn_def]
-      intro K _ hK
-      obtain ⟨A, hA⟩ := hK.bddAbove_image hφ.continuous.continuousOn
-      refine ⟨C₀ * k * Real.exp A, fun j z hz ↦ ?_⟩
-      have h1 : ENNReal.ofReal (‖f j z‖ * Real.exp (-φ z)) ≤ ENNReal.ofReal (C₀ * k) := by
-        rw [ENNReal.ofReal_mul C₀.coe_nonneg, ENNReal.ofReal_coe_nnreal, ENNReal.ofReal_natCast]
-        exact (hC₀ m φ hφ _ (hf j).1 z).trans (mul_le_mul_right (hfk j) _)
-      rw [ENNReal.ofReal_le_ofReal_iff (by positivity)] at h1
-      have h2 : ‖f j z‖ = ‖f j z‖ * Real.exp (-φ z) * Real.exp (φ z) := by
-        rw [mul_assoc, ← Real.exp_add, neg_add_cancel, Real.exp_zero, mul_one]
-      rw [h2]
-      exact mul_le_mul h1 (Real.exp_le_exp.2 (hA (mem_image_of_mem φ hz))) (Real.exp_nonneg _)
-        (by positivity)
-    obtain ⟨σ, G, hσ, hG, hGlim⟩ := TauCeti.montel isOpen_univ
-      (fun j ↦ (hf j).1.differentiableOn) hbdd
-    have hGd : Differentiable ℂ G := differentiableOn_univ.1 hG
-    have hpt : ∀ z, Tendsto (fun j ↦ f (σ j) z) atTop (𝓝 (G z)) := fun z ↦
-      hGlim.tendsto_at (mem_univ z)
-    have hGk : fockNorm φ p G ≤ k := by
-      have hm : ∀ F : Cn n → ℂ, Continuous F →
-          AEStronglyMeasurable (fun z ↦ F z * (Real.exp (-φ z) : ℂ)) volume := fun F hF ↦
-        (hF.mul (continuous_ofReal.comp
-          (Real.continuous_exp.comp hφ.continuous.neg))).aestronglyMeasurable
-      rw [fockNorm_eq_eLpNorm hφ.continuous hGd.continuous]
-      refine (Lp.eLpNorm_lim_le_liminf_eLpNorm (fun j ↦ hm _ (hf (σ j)).1.continuous) _
-        (hm _ hGd.continuous) (.of_forall fun z ↦ (hpt z).mul_const _)).trans ?_
-      refine liminf_le_of_frequently_le' (.of_forall fun j ↦ ?_)
-      rw [← fockNorm_eq_eLpNorm hφ.continuous (hf (σ j)).1.continuous]
-      exact hfk _
-    refine ⟨G, ⟨hGd, hGk.trans_lt (ENNReal.natCast_lt_top k)⟩, hGk, fun x ↦ ?_⟩
-    have hcoord : Tendsto (fun j ↦ b (σ j) x) atTop (𝓝 (b₀ x)) := by
-      have h1 := hlim.comp hσ.tendsto_atTop
-      rw [tendsto_iff_norm_sub_tendsto_zero] at h1 ⊢
-      refine squeeze_zero (fun _ ↦ norm_nonneg _) (fun j ↦ ?_) h1
-      exact lp.norm_apply_le_norm hp0 (b (σ j) - b₀) x
-    refine tendsto_nhds_unique (hpt x) ?_
-    simp only [hfv]
-    exact hcoord.mul_const _
+  have hclosed : ∀ k : ℕ, IsClosed (Y k) := fun k ↦
+    isClosed_setOf_interpolable hφ.continuous hp0 (C₀ := C₀) (hC₀ m φ hφ) Λ k
   obtain ⟨k, b₀, hb₀⟩ := nonempty_interior_of_iUnion_of_closed hclosed hcover
   obtain ⟨r, hr, hball⟩ := Metric.mem_nhds_iff.1 (mem_interior_iff_mem_nhds.1 hb₀)
   refine ⟨(4 * k / r).toNNReal, fun a ha ↦ ?_⟩

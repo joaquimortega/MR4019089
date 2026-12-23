@@ -7,6 +7,7 @@ module
 
 public import StrictDensity.Fock.Frame.Localizable
 public import StrictDensity.Fock.Frame.Trace
+public import StrictDensity.Abstract.Density
 
 /-!
 # Weighted Fock spaces are localizable
@@ -435,6 +436,13 @@ theorem exists_bergmanMass_bounds (n : ℕ) {m : ℝ} (hm : 0 < m) (M : ℝ) :
 
 /-! ### Density conditions -/
 
+/-- A sum over the points of `Λ` in a ball, as a finite sum. -/
+private lemma tsum_preimage_ball_eq_sum {Λ : Set (Cn n)} {a : Cn n} {r : ℝ} {s : Finset Λ}
+    (hs : ∀ x : Λ, x ∈ s ↔ (x : Cn n) ∈ ball a r) (f : Λ → ℂ) :
+    ∑' i : (fun x : Λ ↦ (x : Cn n)) ⁻¹' ball a r, f i = ∑ i ∈ s, f i := by
+  rw [← Finset.tsum_subtype s f]
+  exact (Equiv.subtypeEquivRight fun x ↦ (hs x).symm).tsum_eq fun i : s ↦ f i
+
 /-- **Theorem 2.1 (a).** -/
 theorem one_le_lowerDensity [NeZero n] (hφ : IsWeight m M φ) (h : IsSamplingSeq φ 2 Λ) :
     1 ≤ lowerDensity φ Λ := by
@@ -497,12 +505,10 @@ theorem one_le_lowerDensity [NeZero n] (hφ : IsWeight m M φ) (h : IsSamplingSe
       simp only [hk, Submodule.coe_inner, inner_kHat_kHat] at h3
       exact h3.symm
     set S : ℂ := ∑' i : (fun x : Λ ↦ (x : Cn n)) ⁻¹' ball z r,
-      ∑' j, B i j * normKernel φ j (i : Λ) with hS
+      ∑' j, B i j * normKernel φ j (i : Λ)
     have h4 : ‖S‖ ≤ s.card := by
-      have h5 : S = ∑ i ∈ s, ∑' j, B i j * normKernel φ j i := by
-        rw [hS, ← Finset.tsum_subtype s fun i : Λ ↦ ∑' j, B i j * normKernel φ j i]
-        exact (Equiv.subtypeEquivRight fun x ↦ (hs x).symm).tsum_eq
-          fun i : s ↦ ∑' j : Λ, B i j * normKernel φ j (i : Λ)
+      have h5 : S = ∑ i ∈ s, ∑' j, B i j * normKernel φ j i :=
+        tsum_preimage_ball_eq_sum hs fun i ↦ ∑' j, B i j * normKernel φ j i
       rw [h5]
       refine (norm_sum_le_of_le s fun i _ ↦ ?_).trans_eq (by rw [Finset.sum_const, nsmul_one])
       have h6 := hBG i
@@ -525,6 +531,126 @@ theorem one_le_lowerDensity [NeZero n] (hφ : IsWeight m M φ) (h : IsSamplingSe
     rwa [abs_zero, zero_div, sub_zero, ENNReal.ofReal_one] at h1
   exact hlim.liminf_eq.symm.le.trans (liminf_le_liminf hev)
 
+/-- The normalized kernels at the points of an interpolating set are a Riesz sequence. -/
+private lemma exists_riesz_bound_of_isInterpolatingSeq (hφ : IsWeight m M φ)
+    (h : IsInterpolatingSeq φ 2 Λ) :
+    ∃ a₀ : ℝ, 0 < a₀ ∧ ∀ d : Λ →₀ ℂ, a₀ * ∑ x ∈ d.support, ‖d x‖ ^ 2 ≤
+      ‖∑ x ∈ d.support, d x • kHat hφ x‖ ^ 2 := by
+  classical
+  obtain ⟨K, hK⟩ := exists_interpolation_constant hφ one_le_two h
+  set a₀ : ℝ := 1 / ((K : ℝ) ^ 2 + 1) with ha₀
+  refine ⟨a₀, by positivity, fun d ↦ ?_⟩
+  set k : Λ → Lp ℂ 2 (volume : Measure (Cn n)) := fun x ↦ kHat hφ x with hk
+  change a₀ * ∑ x ∈ d.support, ‖d x‖ ^ 2 ≤ ‖∑ x ∈ d.support, d x • k x‖ ^ 2
+  set t : ℝ := ∑ x ∈ d.support, ‖d x‖ ^ 2 with ht
+  have ht0 : 0 ≤ t := Finset.sum_nonneg fun _ _ ↦ sq_nonneg _
+  set e : Cn n → ℂ := fun x ↦
+    if hx : x ∈ Λ then d ⟨x, hx⟩ * (Real.exp (φ x) : ℂ) else 0 with he
+  have hed : (fun x : Λ ↦ wt φ e x) = d := by
+    funext x
+    simp only [wt, he, dite_eq_left x.property, Subtype.coe_eta]
+    rw [mul_assoc, ← ofReal_mul, ← Real.exp_add, add_neg_cancel, Real.exp_zero, ofReal_one,
+      mul_one]
+  have hnorm : seqNorm φ 2 Λ e ^ 2 = ENNReal.ofReal t := by
+    rw [seqNorm_eq_lpNorm_wt, hed, lpNorm, ite_eq_right ENNReal.ofNat_ne_top,
+      ← ENNReal.rpow_natCast, ← ENNReal.rpow_mul]
+    norm_num
+    rw [tsum_eq_sum (s := d.support) fun x hx ↦ by
+      rw [Finsupp.notMem_support_iff.1 hx]
+      simp, ht, ENNReal.ofReal_sum_of_nonneg fun _ _ ↦ sq_nonneg _]
+    refine Finset.sum_congr rfl fun x _ ↦ ?_
+    rw [ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm]
+  have hfin : seqNorm φ 2 Λ e < ∞ := by
+    refine lt_top_iff_ne_top.2 fun htop ↦ ?_
+    rw [htop] at hnorm
+    simp at hnorm
+  obtain ⟨g, hg, hgn, hge⟩ := hK e hfin
+  have hmem := memLp_two_of_memFock hφ.continuous hg
+  set f : Lp ℂ 2 (volume : Measure (Cn n)) := hmem.toLp _
+  have hfg : f =ᵐ[volume] wt φ g := hmem.coeFn_toLp
+  have hcoef (x : Λ) : inner ℂ (k x) f = d x := by
+    rw [hk, inner_kHat hφ hg hfg, ← congrFun hed x]
+    simp only [wt, hge x x.property]
+  have hfn : ‖f‖ ^ 2 ≤ (K : ℝ) ^ 2 * t := by
+    have h1 : ‖f‖ₑ = fockNorm φ 2 g := by
+      rw [fockNorm_eq_eLpNorm_wt hφ.continuous hg.1.continuous, Lp.eNorm_def,
+        eLpNorm_congr_ae hfg]
+    have h2 := pow_le_pow_left (h1.le.trans hgn) 2
+    rw [mul_pow, hnorm, ← ofReal_norm, ← ENNReal.ofReal_pow (norm_nonneg _),
+      ← ENNReal.ofReal_coe_nnreal, ← ENNReal.ofReal_pow K.coe_nonneg,
+      ← ENNReal.ofReal_mul (sq_nonneg _), ENNReal.ofReal_le_ofReal_iff (by positivity)] at h2
+    exact h2
+  set v := ∑ x ∈ d.support, d x • k x
+  have htv : t ≤ ‖v‖ * ‖f‖ := by
+    have h1 : inner ℂ v f = (t : ℂ) := by
+      rw [sum_inner, ht, ofReal_sum]
+      refine Finset.sum_congr rfl fun x _ ↦ ?_
+      rw [inner_smul_left, hcoef, ofReal_pow, conj_mul']
+    have h2 := norm_inner_le_norm (𝕜 := ℂ) v f
+    rwa [h1, Complex.norm_real, Real.norm_of_nonneg ht0] at h2
+  have h3 : t ^ 2 ≤ ‖v‖ ^ 2 * ((K : ℝ) ^ 2 * t) := by
+    refine (pow_le_pow_left₀ ht0 htv 2).trans ?_
+    rw [mul_pow]
+    exact mul_le_mul_of_nonneg_left hfn (sq_nonneg _)
+  rw [ha₀, div_mul_eq_mul_div, one_mul, div_le_iff₀ (by positivity)]
+  rcases ht0.eq_or_lt with h0 | h0
+  · rw [← h0]
+    positivity
+  · have h4 : t ≤ ‖v‖ ^ 2 * (K : ℝ) ^ 2 := by
+      refine le_of_mul_le_mul_right ?_ h0
+      rw [← sq, mul_assoc]
+      exact h3
+    refine h4.trans (mul_le_mul_of_nonneg_left ?_ (sq_nonneg _))
+    linarith
+
+/-- The quadratic form of a localized inverse of the Gram matrix of the normalized kernels, at
+the point `w`, is at most `K~(w, w)`. -/
+private lemma norm_tsum_normKernel_gram_le (hφ : IsWeight m M φ) {c C : ℝ} (hc : 0 < c)
+    (hdec : ∀ z w, ‖normKernel φ z w‖ ≤ C * Real.exp (-c * ‖z - w‖)) {N : ℕ}
+    (hN : IsRelSep N fun x : Λ ↦ (x : Cn n)) {W : Cn n → ℝ≥0∞} (hW : amalgamNorm W < ∞)
+    {B : Λ → Λ → ℂ} (hB : ∀ i j, ‖B i j‖ₑ ≤ W ((i : Cn n) - j))
+    (hGB : ∀ i j : Λ, ∑' l : Λ, inner ℂ (kHat hφ (i : Cn n)) (kHat hφ (l : Cn n)) * B l j =
+      @ite ℂ (i = j) (Classical.propDecidable _) 1 0)
+    (w : Cn n) :
+    ‖∑' q : Λ × Λ, normKernel φ w q.1 * B q.1 q.2 * normKernel φ q.2 w‖ ≤
+      (normKernel φ w w).re := by
+  set k : Λ → Lp ℂ 2 (volume : Measure (Cn n)) := fun x ↦ kHat hφ x with hk
+  have hgram (i j : Λ) : inner ℂ (k i) (k j) = normKernel φ i j := inner_kHat_kHat hφ i j
+  have hknorm (i : Λ) : ‖k i‖ ≤ √C := by
+    refine Real.le_sqrt_of_sq_le ?_
+    have h1 := (hdec i i).trans_eq (show C * Real.exp (-c * ‖(i : Cn n) - i‖) = C by
+      rw [sub_self, norm_zero, mul_zero, Real.exp_zero, mul_one])
+    rwa [← hgram, inner_self_eq_norm_sq_to_K, norm_pow, RCLike.norm_ofReal, abs_norm] at h1
+  have hsum : Summable fun q : Λ × Λ ↦ ‖B q.1 q.2‖ * ‖inner ℂ (k q.2) (kHat hφ w)‖ := by
+    obtain ⟨CS, hCS⟩ := exists_tsum_le (Cn n)
+    have hθ := amalgamNorm_expEnv_lt_top (n := n) C hc
+    have hfin : ∑' q : Λ × Λ, ‖B q.1 q.2‖ₑ * ‖normKernel φ q.2 w‖ₑ ≠ ∞ := by
+      have h1 (j : Λ) : ∑' i : Λ, ‖B i j‖ₑ ≤ CS * N * amalgamNorm W :=
+        (_root_.tsum_le_tsum fun i ↦ hB i j).trans (hCS W N _ hN j)
+      have h2 : ∑' j : Λ, ‖normKernel φ j w‖ₑ ≤
+          CS * N * amalgamNorm (expEnv C c : Cn n → ℝ≥0∞) :=
+        (_root_.tsum_le_tsum fun j : Λ ↦ enorm_le_expEnv (hdec j w)).trans (hCS _ N _ hN w)
+      have h3 : ∑' q : Λ × Λ, ‖B q.1 q.2‖ₑ * ‖normKernel φ q.2 w‖ₑ ≤
+          (CS * N * amalgamNorm W) *
+            (CS * N * amalgamNorm (expEnv C c : Cn n → ℝ≥0∞)) := by
+        rw [_root_.tsum_prod', _root_.tsum_comm]
+        refine (_root_.tsum_le_tsum fun j ↦ ?_).trans
+          ((ENNReal.tsum_mul_left.le).trans (mul_le_mul_right h2 _))
+        dsimp only
+        rw [ENNReal.tsum_mul_right]
+        exact mul_le_mul_left (h1 j) _
+      have h4 : (CS : ℝ≥0∞) * N ≠ ∞ :=
+        ENNReal.mul_ne_top ENNReal.coe_ne_top (ENNReal.natCast_ne_top N)
+      exact (h3.trans_lt (ENNReal.mul_lt_top (ENNReal.mul_lt_top h4.lt_top hW)
+        (ENNReal.mul_lt_top h4.lt_top hθ))).ne
+    refine (ENNReal.summable_toReal hfin).congr fun q ↦ ?_
+    rw [hk, inner_kHat_kHat, ENNReal.toReal_mul, toReal_eNorm, toReal_eNorm]
+  have h1 := norm_tsum_gram_inverse_le k B (kHat hφ w) hknorm hsum hGB
+  have h2 : ‖kHat hφ w‖ ^ 2 = (normKernel φ w w).re := by
+    rw [← inner_kHat_kHat hφ w w, inner_self_eq_norm_sq_to_K]
+    norm_cast
+  simpa only [hk, inner_kHat_kHat, h2] using h1
+
 /-- **Theorem 2.1 (b).** -/
 theorem upperDensity_le_one [NeZero n] (hφ : IsWeight m M φ) (h : IsInterpolatingSeq φ 2 Λ) :
     upperDensity φ Λ ≤ 1 := by
@@ -534,76 +660,11 @@ theorem upperDensity_le_one [NeZero n] (hφ : IsWeight m M φ) (h : IsInterpolat
   obtain ⟨c, C, hc, -, hker⟩ := exists_normKernel_bounds n hφ.pos M
   obtain ⟨-, hdec⟩ := hker φ hφ
   obtain ⟨N, hN⟩ := isRelativelySeparated_iff.1 hrel
-  obtain ⟨K, hK⟩ := exists_interpolation_constant hφ one_le_two h
-  set a₀ : ℝ := 1 / ((K : ℝ) ^ 2 + 1) with ha₀
-  have ha₀0 : 0 < a₀ := by positivity
+  obtain ⟨a₀, ha₀0, hriesz⟩ := exists_riesz_bound_of_isInterpolatingSeq hφ h
   obtain ⟨W, hW, hinv⟩ := exists_localized_inverse.{0, 0} (E := Cn n)
     (amalgamNorm_expEnv_lt_top C hc) N ha₀0
-  set k : Λ → Lp ℂ 2 (volume : Measure (Cn n)) := fun x ↦ kHat hφ x with hk
+  set k : Λ → Lp ℂ 2 (volume : Measure (Cn n)) := fun x ↦ kHat hφ x
   have hgram (i j : Λ) : inner ℂ (k i) (k j) = normKernel φ i j := inner_kHat_kHat hφ i j
-  -- the normalized kernels at the points of `Λ` are a Riesz sequence
-  have hriesz (d : Λ →₀ ℂ) : a₀ * ∑ x ∈ d.support, ‖d x‖ ^ 2 ≤
-      ‖∑ x ∈ d.support, d x • k x‖ ^ 2 := by
-    set t : ℝ := ∑ x ∈ d.support, ‖d x‖ ^ 2 with ht
-    have ht0 : 0 ≤ t := Finset.sum_nonneg fun _ _ ↦ sq_nonneg _
-    set e : Cn n → ℂ := fun x ↦
-      if hx : x ∈ Λ then d ⟨x, hx⟩ * (Real.exp (φ x) : ℂ) else 0 with he
-    have hed : (fun x : Λ ↦ wt φ e x) = d := by
-      funext x
-      simp only [wt, he, dite_eq_left x.property, Subtype.coe_eta]
-      rw [mul_assoc, ← ofReal_mul, ← Real.exp_add, add_neg_cancel, Real.exp_zero, ofReal_one,
-        mul_one]
-    have hnorm : seqNorm φ 2 Λ e ^ 2 = ENNReal.ofReal t := by
-      rw [seqNorm_eq_lpNorm_wt, hed, lpNorm, ite_eq_right ENNReal.ofNat_ne_top,
-        ← ENNReal.rpow_natCast, ← ENNReal.rpow_mul]
-      norm_num
-      rw [tsum_eq_sum (s := d.support) fun x hx ↦ by
-        rw [Finsupp.notMem_support_iff.1 hx]
-        simp, ht, ENNReal.ofReal_sum_of_nonneg fun _ _ ↦ sq_nonneg _]
-      refine Finset.sum_congr rfl fun x _ ↦ ?_
-      rw [ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm]
-    have hfin : seqNorm φ 2 Λ e < ∞ := by
-      refine lt_top_iff_ne_top.2 fun htop ↦ ?_
-      rw [htop] at hnorm
-      simp at hnorm
-    obtain ⟨g, hg, hgn, hge⟩ := hK e hfin
-    have hmem := memLp_two_of_memFock hφ.continuous hg
-    set f : Lp ℂ 2 (volume : Measure (Cn n)) := hmem.toLp _
-    have hfg : f =ᵐ[volume] wt φ g := hmem.coeFn_toLp
-    have hcoef (x : Λ) : inner ℂ (k x) f = d x := by
-      rw [hk, inner_kHat hφ hg hfg, ← congrFun hed x]
-      simp only [wt, hge x x.property]
-    have hfn : ‖f‖ ^ 2 ≤ (K : ℝ) ^ 2 * t := by
-      have h1 : ‖f‖ₑ = fockNorm φ 2 g := by
-        rw [fockNorm_eq_eLpNorm_wt hφ.continuous hg.1.continuous, Lp.eNorm_def,
-          eLpNorm_congr_ae hfg]
-      have h2 := pow_le_pow_left (h1.le.trans hgn) 2
-      rw [mul_pow, hnorm, ← ofReal_norm, ← ENNReal.ofReal_pow (norm_nonneg _),
-        ← ENNReal.ofReal_coe_nnreal, ← ENNReal.ofReal_pow K.coe_nonneg,
-        ← ENNReal.ofReal_mul (sq_nonneg _), ENNReal.ofReal_le_ofReal_iff (by positivity)] at h2
-      exact h2
-    set v := ∑ x ∈ d.support, d x • k x
-    have htv : t ≤ ‖v‖ * ‖f‖ := by
-      have h1 : inner ℂ v f = (t : ℂ) := by
-        rw [sum_inner, ht, ofReal_sum]
-        refine Finset.sum_congr rfl fun x _ ↦ ?_
-        rw [inner_smul_left, hcoef, ofReal_pow, conj_mul']
-      have h2 := norm_inner_le_norm (𝕜 := ℂ) v f
-      rwa [h1, Complex.norm_real, Real.norm_of_nonneg ht0] at h2
-    have h3 : t ^ 2 ≤ ‖v‖ ^ 2 * ((K : ℝ) ^ 2 * t) := by
-      refine (pow_le_pow_left₀ ht0 htv 2).trans ?_
-      rw [mul_pow]
-      exact mul_le_mul_of_nonneg_left hfn (sq_nonneg _)
-    rw [ha₀, div_mul_eq_mul_div, one_mul, div_le_iff₀ (by positivity)]
-    rcases ht0.eq_or_lt with h0 | h0
-    · rw [← h0]
-      positivity
-    · have h4 : t ≤ ‖v‖ ^ 2 * (K : ℝ) ^ 2 := by
-        refine le_of_mul_le_mul_right ?_ h0
-        rw [← sq, mul_assoc]
-        exact h3
-      refine h4.trans (mul_le_mul_of_nonneg_left ?_ (sq_nonneg _))
-      linarith
   obtain ⟨B, hB, hBh, hGB⟩ := hinv (J := Λ) (fun x ↦ (x : Cn n)) hN k
     (fun i j ↦ by
       rw [hgram]
@@ -616,42 +677,7 @@ theorem upperDensity_le_one [NeZero n] (hφ : IsWeight m M φ) (h : IsInterpolat
     rw [map_mul, hgram, ← normKernel_conj hφ, ← hBh, mul_comm]
   obtain ⟨ε, hε, htr⟩ := exists_trace_sub_le (E := Cn n) (amalgamNorm_expEnv_lt_top C hc) hW N
   obtain ⟨c₁, hc₁, hcount⟩ := exists_count_and_mass hφ hrel
-  have hknorm (i : Λ) : ‖k i‖ ≤ √C := by
-    refine Real.le_sqrt_of_sq_le ?_
-    have h1 := (hdec i i).trans_eq (show C * Real.exp (-c * ‖(i : Cn n) - i‖) = C by
-      rw [sub_self, norm_zero, mul_zero, Real.exp_zero, mul_one])
-    rwa [← hgram, inner_self_eq_norm_sq_to_K, norm_pow, RCLike.norm_ofReal, abs_norm] at h1
-  have hquad (w : Cn n) : ‖∑' q : Λ × Λ, normKernel φ w q.1 * B q.1 q.2 *
-      normKernel φ q.2 w‖ ≤ (normKernel φ w w).re := by
-    have hsum : Summable fun q : Λ × Λ ↦ ‖B q.1 q.2‖ * ‖inner ℂ (k q.2) (kHat hφ w)‖ := by
-      obtain ⟨CS, hCS⟩ := exists_tsum_le (Cn n)
-      have hθ := amalgamNorm_expEnv_lt_top (n := n) C hc
-      have hfin : ∑' q : Λ × Λ, ‖B q.1 q.2‖ₑ * ‖normKernel φ q.2 w‖ₑ ≠ ∞ := by
-        have h1 (j : Λ) : ∑' i : Λ, ‖B i j‖ₑ ≤ CS * N * amalgamNorm W :=
-          (_root_.tsum_le_tsum fun i ↦ hB i j).trans (hCS W N _ hN j)
-        have h2 : ∑' j : Λ, ‖normKernel φ j w‖ₑ ≤
-            CS * N * amalgamNorm (expEnv C c : Cn n → ℝ≥0∞) :=
-          (_root_.tsum_le_tsum fun j : Λ ↦ enorm_le_expEnv (hdec j w)).trans (hCS _ N _ hN w)
-        have h3 : ∑' q : Λ × Λ, ‖B q.1 q.2‖ₑ * ‖normKernel φ q.2 w‖ₑ ≤
-            (CS * N * amalgamNorm W) *
-              (CS * N * amalgamNorm (expEnv C c : Cn n → ℝ≥0∞)) := by
-          rw [_root_.tsum_prod', _root_.tsum_comm]
-          refine (_root_.tsum_le_tsum fun j ↦ ?_).trans
-            ((ENNReal.tsum_mul_left.le).trans (mul_le_mul_right h2 _))
-          dsimp only
-          rw [ENNReal.tsum_mul_right]
-          exact mul_le_mul_left (h1 j) _
-        have h4 : (CS : ℝ≥0∞) * N ≠ ∞ :=
-          ENNReal.mul_ne_top ENNReal.coe_ne_top (ENNReal.natCast_ne_top N)
-        exact (h3.trans_lt (ENNReal.mul_lt_top (ENNReal.mul_lt_top h4.lt_top hW)
-          (ENNReal.mul_lt_top h4.lt_top hθ))).ne
-      refine (ENNReal.summable_toReal hfin).congr fun q ↦ ?_
-      rw [hk, inner_kHat_kHat, ENNReal.toReal_mul, toReal_eNorm, toReal_eNorm]
-    have h1 := norm_tsum_gram_inverse_le k B (kHat hφ w) hknorm hsum hGB
-    have h2 : ‖kHat hφ w‖ ^ 2 = (normKernel φ w w).re := by
-      rw [← inner_kHat_kHat hφ w w, inner_self_eq_norm_sq_to_K]
-      norm_cast
-    simpa only [hk, inner_kHat_kHat, h2] using h1
+  have hquad := norm_tsum_normKernel_gram_le hφ hc hdec hN hW hB hGB
   have hev : ∀ᶠ r in atTop, ⨆ z, ((Λ ∩ ball z r).encard : ℝ≥0∞) / bergmanMass φ z r ≤
       ENNReal.ofReal (1 + |ε r| / c₁) := by
     filter_upwards [eventually_ge_atTop (1 : ℝ)] with r hr
@@ -663,12 +689,10 @@ theorem upperDensity_le_one [NeZero n] (hφ : IsWeight m M φ) (h : IsInterpolat
       (fun x w ↦ enorm_le_expEnv (hdec x w)) (integral_normKernel_mul_normKernel hφ)
       (J := Λ) (fun x ↦ (x : Cn n)) hN B hB z r hr
     set S : ℂ := ∑' i : (fun x : Λ ↦ (x : Cn n)) ⁻¹' ball z r,
-      ∑' j, B i j * normKernel φ j (i : Λ) with hS
+      ∑' j, B i j * normKernel φ j (i : Λ)
     have h4 : S = s.card := by
-      have h5 : S = ∑ i ∈ s, ∑' j, B i j * normKernel φ j i := by
-        rw [hS, ← Finset.tsum_subtype s fun i : Λ ↦ ∑' j, B i j * normKernel φ j i]
-        exact (Equiv.subtypeEquivRight fun x ↦ (hs x).symm).tsum_eq
-          fun i : s ↦ ∑' j : Λ, B i j * normKernel φ j (i : Λ)
+      have h5 : S = ∑ i ∈ s, ∑' j, B i j * normKernel φ j i :=
+        tsum_preimage_ball_eq_sum hs fun i ↦ ∑' j, B i j * normKernel φ j i
       rw [h5]
       simp only [hdiagBG, Finset.sum_const, nsmul_one]
     have h6 : ‖∫ w in ball z r, ∑' q : Λ × Λ, normKernel φ w q.1 * B q.1 q.2 *

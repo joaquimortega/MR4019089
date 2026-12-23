@@ -51,9 +51,6 @@ private lemma exists_fekete_fock (hφ : IsWeight m M φ) :
     have := hl a
     rwa [hr ∞ le_top] at this
   choose h hh hlh using hmem
-  have hnorm (g : Cn n → ℂ) (z : Cn n) :
-      ‖g z * (Real.exp (-φ z) : ℂ)‖ = ‖g z‖ * Real.exp (-φ z) := by
-    rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg (Real.exp_pos _).le]
   have hsup (g : Cn n → ℂ) (hg : Differentiable ℂ g) (z : Cn n) :
       ENNReal.ofReal (‖g z‖ * Real.exp (-φ z)) ≤
         eLpNorm (fun z ↦ g z * (Real.exp (-φ z) : ℂ)) ∞ volume := by
@@ -76,27 +73,83 @@ private lemma exists_fekete_fock (hφ : IsWeight m M φ) :
       rw [hr 1 le_rfl]
       exact ⟨g, hg, rfl⟩
     refine (hsup g hg.1 z).trans ((hsam _ hG).trans_eq (tsum_congr fun a ↦ ?_))
-    rw [← ofReal_norm, hnorm]
+    rw [← ofReal_norm, norm_mul_ofReal_exp]
 
 /-- An entire function with exponential decay of `|g| e^{-φ}` belongs to `A¹_φ`. -/
 private lemma memFock_one_of_le_exp (hφ : Continuous φ) {g : Cn n → ℂ} (hg : Differentiable ℂ g)
     {A c : ℝ} (hc : 0 < c) (w : Cn n)
     (h : ∀ z, ‖g z‖ * Real.exp (-φ z) ≤ A * Real.exp (-c * ‖z - w‖)) : MemFock φ 1 g := by
   refine ⟨hg, ?_⟩
-  have hcont : Continuous fun z ↦ g z * (Real.exp (-φ z) : ℂ) :=
-    hg.continuous.mul (continuous_ofReal.comp hφ.neg.rexp)
-  rw [fockNorm_eq_eLpNorm hφ hg.continuous,
-    eLpNorm_one_eq_lintegral_eNorm hcont.aestronglyMeasurable]
-  set Θ : Cn n → ℝ≥0∞ := fun x ↦ ENNReal.ofReal (A * Real.exp (-c * ‖x‖))
-  calc ∫⁻ z, ‖g z * (Real.exp (-φ z) : ℂ)‖ₑ ≤ ∫⁻ z, Θ (z - w) := by
-        refine lintegral_mono fun z ↦ ?_
-        rw [← ofReal_norm, norm_mul, Complex.norm_real, Real.norm_of_nonneg (Real.exp_pos _).le]
-        exact ENNReal.ofReal_le_ofReal (h z)
-    _ = ∫⁻ z, Θ z := lintegral_sub_right_eq_self Θ w
-    _ ≤ amalgamNorm Θ :=
-        lintegral_mono fun x ↦ le_iSup₂ (f := fun y (_ : y ∈ ball x 1) ↦ Θ y) x
-          (mem_ball_self one_pos)
-    _ < ∞ := amalgamNorm_exp_lt_top A hc
+  have he : Integrable fun z : Cn n ↦ A * Real.exp (-c * ‖z - w‖) := by
+    simpa only [neg_mul] using
+      ((TauCeti.integrable_exp_neg_mul_norm (volume : Measure (Cn n)) hc).comp_sub_right
+        w).const_mul A
+  rw [fockNorm_eq_eLpNorm hφ hg.continuous]
+  refine (memLp_one_iff_integrable.2 (he.mono'
+    (continuous_mul_exp_neg hφ hg.continuous).aestronglyMeasurable
+    (.of_forall fun z ↦ ?_))).eLpNorm_lt_top
+  rw [norm_mul_ofReal_exp]
+  exact h z
+
+/-- The sampling inequality for `(1 - ε) φ`: apply the one of the Fekete set for `A¹_φ` to the
+product of the function and the kernel of the weight `ε φ`. -/
+private lemma norm_mul_exp_le_tsum_of_fekete (hφ : IsWeight m M φ) {Λ : Set (Cn n)}
+    (hsam : ∀ g, MemFock φ 1 g → ∀ z, ENNReal.ofReal (‖g z‖ * Real.exp (-φ z)) ≤
+      ∑' a : Λ, ENNReal.ofReal (‖g a‖ * Real.exp (-φ a)))
+    {ε c C : ℝ} (hc : 0 < c) (hC : 0 < C) {k : Cn n → Cn n → ℂ}
+    (hkd : ∀ w, Differentiable ℂ fun z ↦ k z w)
+    (hklow : ∀ z, c * Real.exp (ε * φ z) ≤ ‖k z z‖ * Real.exp (-(ε * φ z)))
+    (hkoff : ∀ z w, ‖k z w‖ * Real.exp (-(ε * φ z)) ≤
+      C * Real.exp (-c * ‖z - w‖) * Real.exp (ε * φ w))
+    (f : Cn n → ℂ) (hf : MemFock (fun z ↦ (1 - ε) * φ z) ∞ f) (z : Cn n) :
+    ENNReal.ofReal (‖f z‖ * Real.exp (-((1 - ε) * φ z))) ≤
+      ∑' a : Λ, ENNReal.ofReal (C / c * Real.exp (-c * ‖(a : Cn n) - z‖)) *
+        ENNReal.ofReal (‖f a‖ * Real.exp (-((1 - ε) * φ a))) := by
+  set W : Cn n → ℝ≥0∞ := fun x ↦ ENNReal.ofReal (C / c * Real.exp (-c * ‖x‖)) with hWdef
+  change _ ≤ ∑' a : Λ, W (a - z) * ENNReal.ofReal (‖f a‖ * Real.exp (-((1 - ε) * φ a)))
+  set v : Cn n → ℝ := fun w ↦ ‖f w‖ * Real.exp (-((1 - ε) * φ w)) with hv
+  have hv0 (w : Cn n) : 0 ≤ v w := by positivity
+  have hvS (w : Cn n) : v w ≤ (fockNorm (fun z ↦ (1 - ε) * φ z) ∞ f).toReal := by
+    refine (ENNReal.ofReal_le_iff_le_toReal hf.2.ne).1 ?_
+    rw [fockNorm, ite_eq_left rfl]
+    exact le_iSup (fun w ↦ ENNReal.ofReal (‖f w‖ * Real.exp (-((1 - ε) * φ w)))) w
+  have hgv (w : Cn n) :
+      ‖f w * k w z‖ * Real.exp (-φ w) = v w * (‖k w z‖ * Real.exp (-(ε * φ w))) := by
+    have : Real.exp (-φ w) =
+        Real.exp (-((1 - ε) * φ w)) * Real.exp (-(ε * φ w)) := by
+      rw [← Real.exp_add]
+      ring_nf
+    rw [norm_mul, this, hv]
+    ring
+  have hgle (w : Cn n) : ‖f w * k w z‖ * Real.exp (-φ w) ≤
+      v w * (C * Real.exp (-c * ‖w - z‖) * Real.exp (ε * φ z)) := by
+    rw [hgv]
+    exact mul_le_mul_of_nonneg_left (hkoff w z) (hv0 w)
+  have hg : MemFock φ 1 fun w ↦ f w * k w z := by
+    refine memFock_one_of_le_exp hφ.continuous (hf.1.mul (hkd _)) hc z
+      (A := (fockNorm (fun z ↦ (1 - ε) * φ z) ∞ f).toReal * C * Real.exp (ε * φ z))
+      fun w ↦ (hgle w).trans ?_
+    refine (mul_le_mul_of_nonneg_right (hvS w) (by positivity)).trans_eq ?_
+    ring
+  set E := Real.exp (ε * φ z)
+  have hcE : ENNReal.ofReal (c * E) ≠ 0 := by
+    rw [Ne, ENNReal.ofReal_eq_zero, not_le]
+    positivity
+  refine (ENNReal.mul_le_mul_iff_left hcE ENNReal.ofReal_ne_top).1 ?_
+  calc ENNReal.ofReal (v z) * ENNReal.ofReal (c * E)
+      ≤ ENNReal.ofReal (‖f z * k z z‖ * Real.exp (-φ z)) := by
+        rw [← ENNReal.ofReal_mul (hv0 z), hgv]
+        refine ENNReal.ofReal_le_ofReal (mul_le_mul_of_nonneg_left ?_ (hv0 z))
+        exact hklow z
+    _ ≤ ∑' a : Λ, ENNReal.ofReal (‖f a * k a z‖ * Real.exp (-φ a)) := hsam _ hg z
+    _ ≤ ∑' a : Λ, W (a - z) * ENNReal.ofReal (v a) * ENNReal.ofReal (c * E) := by
+        refine tsum_le_tsum fun a ↦ ?_
+        rw [hWdef, ← ENNReal.ofReal_mul (by positivity),
+          ← ENNReal.ofReal_mul (mul_nonneg (by positivity) (hv0 _))]
+        refine ENNReal.ofReal_le_ofReal ((hgle a).trans_eq ?_)
+        field_simp
+    _ = (∑' a : Λ, W (a - z) * ENNReal.ofReal (v a)) * ENNReal.ofReal (c * E) :=
+        ENNReal.tsum_mul_right
 
 /-- **Theorem 1.1**, first part, for all exponents. -/
 theorem exists_interpolating_and_sampling (hφ : IsWeight m M φ) {ε : ℝ} (hε : 0 < ε)
@@ -123,7 +176,7 @@ theorem exists_interpolating_and_sampling (hφ : IsWeight m M φ) {ε : ℝ} (h�
     refine le_of_eq_of_le ?_ (mul_le_mul_of_nonneg_right (hoff z w) (Real.exp_pos _).le)
     rw [mul_assoc, ← Real.exp_add]
     ring_nf
-  set W : Cn n → ℝ≥0∞ := fun x ↦ ENNReal.ofReal (C / c * Real.exp (-c * ‖x‖)) with hWdef
+  set W : Cn n → ℝ≥0∞ := fun x ↦ ENNReal.ofReal (C / c * Real.exp (-c * ‖x‖))
   have hW : amalgamNorm W < ∞ := amalgamNorm_exp_lt_top _ hc
   refine ⟨Λ, hsep, fun p hp ↦ ⟨?_, ?_⟩⟩
   · have hψ := IsWeight_const_mul hφ (t := 1 + ε) (by linarith)
@@ -165,51 +218,10 @@ theorem exists_interpolating_and_sampling (hφ : IsWeight m M φ) {ε : ℝ} (h�
         ring_nf
       · rw [zero_mul, zero_mul]
   · have hψ := IsWeight_const_mul hφ (t := 1 - ε) (by linarith)
-    refine isSamplingSeq_of_envelope hψ hrel hW (fun f hf z ↦ ?_) hp
-    set v : Cn n → ℝ := fun w ↦ ‖f w‖ * Real.exp (-((1 - ε) * φ w)) with hv
-    have hv0 (w : Cn n) : 0 ≤ v w := by positivity
-    have hvS (w : Cn n) : v w ≤ (fockNorm (fun z ↦ (1 - ε) * φ z) ∞ f).toReal := by
-      refine (ENNReal.ofReal_le_iff_le_toReal hf.2.ne).1 ?_
-      rw [fockNorm, ite_eq_left rfl]
-      exact le_iSup (fun w ↦ ENNReal.ofReal (‖f w‖ * Real.exp (-((1 - ε) * φ w)))) w
-    have hgv (w : Cn n) :
-        ‖f w * k w z‖ * Real.exp (-φ w) = v w * (‖k w z‖ * Real.exp (-(ε * φ w))) := by
-      have : Real.exp (-φ w) =
-          Real.exp (-((1 - ε) * φ w)) * Real.exp (-(ε * φ w)) := by
-        rw [← Real.exp_add]
-        ring_nf
-      rw [norm_mul, this, hv]
-      ring
-    have hgle (w : Cn n) : ‖f w * k w z‖ * Real.exp (-φ w) ≤
-        v w * (C * Real.exp (-c * ‖w - z‖) * Real.exp (ε * φ z)) := by
-      rw [hgv]
-      exact mul_le_mul_of_nonneg_left (hkoff w z) (hv0 w)
-    have hg : MemFock φ 1 fun w ↦ f w * k w z := by
-      refine memFock_one_of_le_exp hφ.continuous (hf.1.mul (differentiable_fockKernel hεφ _)) hc z
-        (A := (fockNorm (fun z ↦ (1 - ε) * φ z) ∞ f).toReal * C * Real.exp (ε * φ z))
-        fun w ↦ (hgle w).trans ?_
-      refine (mul_le_mul_of_nonneg_right (hvS w) (by positivity)).trans_eq ?_
-      ring
-    set E := Real.exp (ε * φ z)
-    have hcE : ENNReal.ofReal (c * E) ≠ 0 := by
-      rw [Ne, ENNReal.ofReal_eq_zero, not_le]
-      positivity
-    refine (ENNReal.mul_le_mul_iff_left hcE ENNReal.ofReal_ne_top).1 ?_
-    calc ENNReal.ofReal (v z) * ENNReal.ofReal (c * E)
-        ≤ ENNReal.ofReal (‖f z * k z z‖ * Real.exp (-φ z)) := by
-          rw [← ENNReal.ofReal_mul (hv0 z), hgv]
-          refine ENNReal.ofReal_le_ofReal (mul_le_mul_of_nonneg_left ?_ (hv0 z))
-          exact (hklow z).trans
-            (mul_le_mul_of_nonneg_right (re_le_norm _) (Real.exp_pos _).le)
-      _ ≤ ∑' a : Λ, ENNReal.ofReal (‖f a * k a z‖ * Real.exp (-φ a)) := hsam _ hg z
-      _ ≤ ∑' a : Λ, W (a - z) * ENNReal.ofReal (v a) * ENNReal.ofReal (c * E) := by
-          refine tsum_le_tsum fun a ↦ ?_
-          rw [hWdef, ← ENNReal.ofReal_mul (by positivity),
-            ← ENNReal.ofReal_mul (mul_nonneg (by positivity) (hv0 _))]
-          refine ENNReal.ofReal_le_ofReal ((hgle a).trans_eq ?_)
-          field_simp
-      _ = (∑' a : Λ, W (a - z) * ENNReal.ofReal (v a)) * ENNReal.ofReal (c * E) :=
-          ENNReal.tsum_mul_right
+    exact isSamplingSeq_of_envelope hψ hrel hW (norm_mul_exp_le_tsum_of_fekete hφ hsam hc hC
+      (fun w ↦ differentiable_fockKernel hεφ w)
+      (fun z ↦ (hklow z).trans
+        (mul_le_mul_of_nonneg_right (re_le_norm _) (Real.exp_pos _).le)) hkoff) hp
 
 /-- The lower density is at most the upper density. -/
 private lemma lowerDensity_le_upperDensity (φ : Cn n → ℝ) (Λ : Set (Cn n)) :

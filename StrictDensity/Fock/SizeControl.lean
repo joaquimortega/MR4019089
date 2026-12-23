@@ -292,6 +292,129 @@ private theorem dyadic_count {x : ℝ} (hx : 0 ≤ x) {j : ℕ} (hj : (2 : ℝ) 
   refine (mul_le_mul h2 h1 (by positivity) (by positivity)).trans_eq ?_
   ring
 
+/-- A weight with upper bound `0` exists only in dimension `0`. -/
+private lemma eq_zero_of_isWeight_zero {m : ℝ} {φ : Cn n → ℝ} (hφ : IsWeight m 0 φ) : n = 0 := by
+  by_contra hn
+  obtain ⟨k, hk⟩ := exists_isCutoff n (r₁ := 1 / 2) (r₂ := 1) (by norm_num) (by norm_num)
+  have hK := hk.integral_pos (by norm_num : (0 : ℝ) < 1 / 2)
+  have h0 : ∀ z, 0 ≤ k z := fun z ↦ (hk.mem_Icc z).1
+  set v : Cn n := EuclideanSpace.single ⟨0, Nat.pos_of_ne_zero hn⟩ 1 with hv
+  have h1 := (hφ.le_integral k hk.isTest.to_univ h0 v).trans
+    (hφ.integral_le k hk.isTest.to_univ h0 v)
+  have hv1 : ‖v‖ = 1 := by simp [hv]
+  rw [hv1] at h1
+  have := mul_pos hφ.pos hK
+  linarith
+
+/-- The gauge of a weight on the ball of radius `2s`, obtained by rescaling the gauge on the ball
+of radius `2` of the weights with upper bound `1`. -/
+private lemma exists_gauge_scale {C₁ : ℝ}
+    (hC₁ : ∀ (m : ℝ) (ψ : Cn n → ℝ), IsWeight m 1 ψ → ∃ H : Cn n → ℂ, Differentiable ℂ H ∧
+      ∀ z ∈ ball (0 : Cn n) 2, |ψ z - (H z).re| ≤ C₁)
+    {m M : ℝ} {φ : Cn n → ℝ} (hM : 0 < M) (hφ : IsWeight m M φ) {s : ℝ} (hs0 : 0 < s) :
+    ∃ H : Cn n → ℂ, Differentiable ℂ H ∧ (H 0).im = 0 ∧
+      ∀ z ∈ ball (0 : Cn n) (2 * s), |φ z - (H z).re| ≤ M * C₁ * s ^ 2 := by
+  set t : ℝ := (M * s ^ 2)⁻¹ with ht
+  have ht0 : 0 < t := by positivity
+  have hψ := hφ.comp_smul ht0 hs0
+  have h1 : t * s ^ 2 * M = 1 := by
+    rw [ht]
+    field_simp
+  rw [h1] at hψ
+  obtain ⟨G, hG, hb⟩ := hC₁ _ _ hψ
+  set c : ℂ := ((M * s ^ 2 : ℝ) : ℂ) with hc
+  set H : Cn n → ℂ := fun z ↦ c * G ((s : ℂ)⁻¹ • z) - ((c * G 0).im : ℂ) * I with hH
+  refine ⟨H, ?_, ?_, fun z hz ↦ ?_⟩
+  · exact ((hG.comp (differentiable_id.const_smul ((s : ℂ)⁻¹))).const_mul c).sub_const _
+  · simp [hH]
+  have hsc : (s : ℂ) ≠ 0 := Complex.ofReal_ne_zero.2 hs0.ne'
+  have hw : (s : ℂ)⁻¹ • z ∈ ball (0 : Cn n) 2 := by
+    rw [mem_ball_zero_iff] at hz ⊢
+    rw [norm_smul, norm_inv, Complex.norm_real, Real.norm_of_nonneg hs0.le,
+      inv_mul_lt_iff₀ hs0, mul_comm]
+    exact hz
+  have h2 := hb _ hw
+  rw [smul_inv_smul₀ hsc] at h2
+  have hHre : (H z).re = M * s ^ 2 * (G ((s : ℂ)⁻¹ • z)).re := by
+    simp only [hH, Complex.sub_re, hc, Complex.re_ofReal_mul, Complex.mul_I_re,
+      Complex.ofReal_im, neg_zero, sub_zero]
+  have h3 : φ z - (H z).re = M * s ^ 2 * (t * φ z - (G ((s : ℂ)⁻¹ • z)).re) := by
+    rw [hHre, ht]
+    field_simp
+  rw [h3, abs_mul, abs_of_pos (by positivity : 0 < M * s ^ 2)]
+  exact (mul_le_mul_of_nonneg_left h2 (by positivity)).trans_eq (by ring)
+
+/-- The Taylor polynomials of degree `2` of the differences of consecutive dyadic gauges, and the
+remainders. -/
+private lemma taylorTwo_gauge_sub_bounds {φ : Cn n → ℝ} {H : ℕ → Cn n → ℂ}
+    (hH : ∀ k, Differentiable ℂ (H k)) (him : ∀ k, (H k 0).im = 0) {B : ℝ}
+    (hb : ∀ k, ∀ z ∈ ball (0 : Cn n) (2 * 2 ^ k), |φ z - (H k z).re| ≤ B * 4 ^ k)
+    (k : ℕ) (z : Cn n) :
+    ‖taylorTwo (fun x ↦ H (k + 1) x - H k x) z‖ ≤ 11 * (5 * B) * (2 ^ k + ‖z‖) ^ 2 ∧
+      (‖z‖ ≤ 2 ^ k →
+        ‖H (k + 1) z - H k z - taylorTwo (fun x ↦ H (k + 1) x - H k x) z‖ ≤
+          11 * (5 * B) * ‖z‖ ^ 3 * (1 / 2) ^ k) := by
+  set D : Cn n → ℂ := fun x ↦ H (k + 1) x - H k x with hD
+  have hs : (0 : ℝ) < 2 ^ k := by positivity
+  have h4 : (4 : ℝ) ^ k = (2 ^ k) ^ 2 := by
+    rw [← pow_mul, mul_comm, pow_mul]
+    norm_num
+  have hre : ∀ w ∈ ball (0 : Cn n) (2 * 2 ^ k), |(D w).re| ≤ 5 * B * 4 ^ k := fun w hw ↦ by
+    have h1 := hb k w hw
+    have h2 := hb (k + 1) w (ball_subset_ball (by rw [pow_succ]; linarith) hw)
+    have h3 : (D w).re = (φ w - (H k w).re) - (φ w - (H (k + 1) w).re) := by
+      simp only [hD, Complex.sub_re]
+      ring
+    rw [h3]
+    refine (abs_sub _ _).trans ((add_le_add h1 h2).trans_eq ?_)
+    rw [pow_succ]
+    ring
+  have hDd : Differentiable ℂ D := (hH (k + 1)).sub (hH k)
+  have h := taylorTwo_bounds hDd hs hre (by simp [hD, him]) z
+  refine ⟨h.1.trans_eq ?_, fun hz ↦ (h.2 hz).trans_eq ?_⟩
+  · rw [h4]
+    field_simp
+  · rw [h4, div_pow (1 : ℝ), one_pow]
+    field_simp
+
+/-- A series of entire functions with `‖E k z‖ ≤ A ‖z‖³ 2^{-k}` for `‖z‖ ≤ 2^k` is entire. -/
+private lemma differentiable_tsum_of_norm_le_cube {E : ℕ → Cn n → ℂ}
+    (hE : ∀ k, Differentiable ℂ (E k)) {A : ℝ} (hA : 0 ≤ A)
+    (hb : ∀ k z, ‖z‖ ≤ 2 ^ k → ‖E k z‖ ≤ A * ‖z‖ ^ 3 * (1 / 2) ^ k) :
+    (∀ z, Summable fun k ↦ E k z) ∧ Differentiable ℂ fun z ↦ ∑' k, E k z := by
+  refine ⟨fun z ↦ ?_, fun z ↦ ?_⟩
+  · obtain ⟨K, hK⟩ := pow_unbounded_of_one_lt ‖z‖ (one_lt_two (α := ℝ))
+    refine Summable.of_norm_bounded_eventually_nat
+      (summable_geometric_two.mul_left (A * ‖z‖ ^ 3)) ?_
+    filter_upwards [eventually_ge_atTop K] with k hk
+    exact hb k z (hK.le.trans (pow_le_pow_right₀ one_le_two hk))
+  set R : ℝ := ‖z‖ + 1 with hR
+  obtain ⟨K, hK⟩ := pow_unbounded_of_one_lt R (one_lt_two (α := ℝ))
+  have hunif : TendstoUniformlyOn (fun N x ↦ ∑ k ∈ Finset.range N, E k x)
+      (fun x ↦ ∑' k, E k x) atTop (ball 0 R) := by
+    refine tendstoUniformlyOn_tsum_nat_eventually
+      (summable_geometric_two.mul_left (A * R ^ 3)) ?_
+    filter_upwards [eventually_ge_atTop K] with k hk x hx
+    rw [mem_ball_zero_iff] at hx
+    refine (hb k x (hx.le.trans (hK.le.trans (pow_le_pow_right₀ one_le_two hk)))).trans ?_
+    gcongr
+  have hon := hunif.differentiableOn (.of_forall fun N ↦
+    (Differentiable.fun_sum fun k _ ↦ hE k).differentiableOn) isOpen_ball
+  exact hon.differentiableAt (isOpen_ball.mem_nhds (by simp [hR]))
+
+/-- Every `x ≥ 0` is below a power of `2` that is at most `2 (1 + x)`. -/
+private lemma exists_dyadic_scale {x : ℝ} (hx : 0 ≤ x) :
+    ∃ j : ℕ, x ≤ 2 ^ j ∧ (2 : ℝ) ^ j ≤ 2 * (1 + x) := by
+  have hex : ∃ j : ℕ, x ≤ 2 ^ j :=
+    (pow_unbounded_of_one_lt x (one_lt_two (α := ℝ))).imp fun _ h ↦ h.le
+  refine ⟨Nat.find hex, Nat.find_spec hex, ?_⟩
+  rcases h : Nat.find hex with _ | i
+  · rw [pow_zero]
+    linarith
+  · have := Nat.find_min hex (show i < Nat.find hex by lia)
+    rw [pow_succ]
+    linarith [not_le.1 this]
+
 /-- **Lemma 2.4**, for `θ = √-1 ∂∂̄φ`: the equation `√-1 ∂∂̄u = θ` has a solution
 `u = φ - Re H` with
 `|u(z)| ≤ C M (1 + |z|)² log (2 + |z|)`; the constant `C` depends only on `n`. -/
@@ -300,64 +423,25 @@ theorem exists_gauge_growth (n : ℕ) :
       ∃ H : Cn n → ℂ, Differentiable ℂ H ∧
         ∀ z, |φ z - (H z).re| ≤ C * M * (1 + ‖z‖) ^ 2 * Real.log (2 + ‖z‖) := by
   obtain ⟨Cg, hCg⟩ := exists_global_gauge n 1
-  set C₁ : ℝ := max (Cg 2) 0 with hC₁
+  set C₁ : ℝ := max (Cg 2) 0
   have hC₁0 : 0 ≤ C₁ := le_max_right _ _
   refine ⟨4408 * C₁ + 1, by positivity, fun m M φ hM hφ ↦ ?_⟩
   rcases hM.eq_or_lt with rfl | hM
-  · -- `M = 0` forces `n = 0`
-    have hn : n = 0 := by
-      by_contra hn
-      obtain ⟨k, hk⟩ := exists_isCutoff n (r₁ := 1 / 2) (r₂ := 1) (by norm_num) (by norm_num)
-      have hK := hk.integral_pos (by norm_num : (0 : ℝ) < 1 / 2)
-      have h0 : ∀ z, 0 ≤ k z := fun z ↦ (hk.mem_Icc z).1
-      set v : Cn n := EuclideanSpace.single ⟨0, Nat.pos_of_ne_zero hn⟩ 1 with hv
-      have h1 := (hφ.le_integral k hk.isTest.to_univ h0 v).trans
-        (hφ.integral_le k hk.isTest.to_univ h0 v)
-      have hv1 : ‖v‖ = 1 := by simp [hv]
-      rw [hv1] at h1
-      have := mul_pos hφ.pos hK
-      linarith
-    subst hn
+  · obtain rfl := eq_zero_of_isWeight_zero hφ
     refine ⟨fun _ ↦ (φ 0 : ℂ), differentiable_const _, fun z ↦ ?_⟩
     simp [Subsingleton.elim z 0]
   -- gauges on the balls of radius `2 ^ (k + 1)`
   have hgauge : ∀ k : ℕ, ∃ H : Cn n → ℂ, Differentiable ℂ H ∧ (H 0).im = 0 ∧
-      ∀ z ∈ ball (0 : Cn n) (2 * 2 ^ k), |φ z - (H z).re| ≤ M * C₁ * 4 ^ k := by
-    intro k
-    set s : ℝ := 2 ^ k with hs
-    have hs0 : 0 < s := by positivity
-    have h4 : (4 : ℝ) ^ k = s ^ 2 := by
-      rw [hs, ← pow_mul, mul_comm, pow_mul]
+      ∀ z ∈ ball (0 : Cn n) (2 * 2 ^ k), |φ z - (H z).re| ≤ M * C₁ * 4 ^ k := fun k ↦ by
+    have h4 : (4 : ℝ) ^ k = (2 ^ k) ^ 2 := by
+      rw [← pow_mul, mul_comm, pow_mul]
       norm_num
-    set t : ℝ := (M * s ^ 2)⁻¹ with ht
-    have ht0 : 0 < t := by positivity
-    have hψ := hφ.comp_smul ht0 hs0
-    have h1 : t * s ^ 2 * M = 1 := by
-      rw [ht]
-      field_simp
-    rw [h1] at hψ
-    obtain ⟨G, hG, hb⟩ := hCg _ _ hψ 0
-    set c : ℂ := ((M * s ^ 2 : ℝ) : ℂ) with hc
-    set H : Cn n → ℂ := fun z ↦ c * G ((s : ℂ)⁻¹ • z) - ((c * G 0).im : ℂ) * I with hH
-    refine ⟨H, ?_, ?_, fun z hz ↦ ?_⟩
-    · exact ((hG.comp (differentiable_id.const_smul ((s : ℂ)⁻¹))).const_mul c).sub_const _
-    · simp [hH]
-    have hsc : (s : ℂ) ≠ 0 := Complex.ofReal_ne_zero.2 hs0.ne'
-    have hw : (s : ℂ)⁻¹ • z ∈ ball (0 : Cn n) 2 := by
-      rw [mem_ball_zero_iff] at hz ⊢
-      rw [norm_smul, norm_inv, Complex.norm_real, Real.norm_of_nonneg hs0.le,
-        inv_mul_lt_iff₀ hs0, mul_comm]
-      exact hz
-    have h2 := (hb 2 _ hw).trans (le_max_left _ 0)
-    rw [zero_add, smul_inv_smul₀ hsc, ← hC₁] at h2
-    have hHre : (H z).re = M * s ^ 2 * (G ((s : ℂ)⁻¹ • z)).re := by
-      simp only [hH, Complex.sub_re, hc, Complex.re_ofReal_mul, Complex.mul_I_re,
-        Complex.ofReal_im, neg_zero, sub_zero]
-    have h3 : φ z - (H z).re = M * s ^ 2 * (t * φ z - (G ((s : ℂ)⁻¹ • z)).re) := by
-      rw [hHre, ht]
-      field_simp
-    rw [h3, abs_mul, abs_of_pos (by positivity : 0 < M * s ^ 2), h4]
-    exact (mul_le_mul_of_nonneg_left h2 (by positivity)).trans_eq (by ring)
+    rw [h4]
+    refine exists_gauge_scale (fun m ψ hψ ↦ ?_) hM hφ (by positivity : (0 : ℝ) < 2 ^ k)
+    obtain ⟨G, hG, hb⟩ := hCg m ψ hψ 0
+    refine ⟨G, hG, fun z hz ↦ ?_⟩
+    have h := (hb 2 z hz).trans (le_max_left _ 0)
+    rwa [zero_add] at h
   choose Hk hHk hHim hHb using hgauge
   set D : ℕ → Cn n → ℂ := fun k z ↦ Hk (k + 1) z - Hk k z with hDdef
   set P : ℕ → Cn n → ℂ := fun k ↦ taylorTwo (D k)
@@ -367,65 +451,15 @@ theorem exists_gauge_growth (n : ℕ) :
   set A : ℝ := 11 * (5 * (M * C₁)) with hA
   have hA0 : 0 ≤ A := by positivity
   have hbounds : ∀ k z, ‖P k z‖ ≤ A * (2 ^ k + ‖z‖) ^ 2 ∧
-      (‖z‖ ≤ 2 ^ k → ‖E k z‖ ≤ A * ‖z‖ ^ 3 * (1 / 2) ^ k) := fun k z ↦ by
-    have hs : (0 : ℝ) < 2 ^ k := by positivity
-    have h4 : (4 : ℝ) ^ k = (2 ^ k) ^ 2 := by
-      rw [← pow_mul, mul_comm, pow_mul]
-      norm_num
-    have hre : ∀ w ∈ ball (0 : Cn n) (2 * 2 ^ k), |(D k w).re| ≤ 5 * (M * C₁) * 4 ^ k :=
-      fun w hw ↦ by
-      have h1 := hHb k w hw
-      have h2 := hHb (k + 1) w (ball_subset_ball
-        (by rw [pow_succ]; linarith) hw)
-      have h3 : (D k w).re = (φ w - (Hk k w).re) - (φ w - (Hk (k + 1) w).re) := by
-        simp only [hDdef, Complex.sub_re]
-        ring
-      rw [h3]
-      refine (abs_sub _ _).trans ((add_le_add h1 h2).trans_eq ?_)
-      rw [pow_succ]
-      ring
-    have him : (D k 0).im = 0 := by simp [hDdef, hHim]
-    have h := taylorTwo_bounds (hDd k) hs hre him z
-    refine ⟨h.1.trans_eq ?_, fun hz ↦ (h.2 hz).trans_eq ?_⟩
-    · rw [h4, hA]
-      field_simp
-    · rw [h4, hA, div_pow (1 : ℝ), one_pow]
-      field_simp
+      (‖z‖ ≤ 2 ^ k → ‖E k z‖ ≤ A * ‖z‖ ^ 3 * (1 / 2) ^ k) :=
+    taylorTwo_gauge_sub_bounds hHk hHim hHb
   -- the series of the remainders converges locally uniformly
-  have hEsum : ∀ z, Summable fun k ↦ E k z := fun z ↦ by
-    obtain ⟨K, hK⟩ := pow_unbounded_of_one_lt ‖z‖ (one_lt_two (α := ℝ))
-    refine Summable.of_norm_bounded_eventually_nat
-      (summable_geometric_two.mul_left (A * ‖z‖ ^ 3)) ?_
-    filter_upwards [eventually_ge_atTop K] with k hk
-    exact (hbounds k z).2 (hK.le.trans (pow_le_pow_right₀ one_le_two hk))
+  obtain ⟨hEsum, hSd⟩ :=
+    differentiable_tsum_of_norm_le_cube hEd hA0 fun k z ↦ (hbounds k z).2
   set S : Cn n → ℂ := fun z ↦ ∑' k, E k z
-  have hSd : Differentiable ℂ S := fun z ↦ by
-    set R : ℝ := ‖z‖ + 1 with hR
-    obtain ⟨K, hK⟩ := pow_unbounded_of_one_lt R (one_lt_two (α := ℝ))
-    have hunif : TendstoUniformlyOn (fun N x ↦ ∑ k ∈ Finset.range N, E k x) S atTop
-        (ball 0 R) := by
-      refine tendstoUniformlyOn_tsum_nat_eventually
-        (summable_geometric_two.mul_left (A * R ^ 3)) ?_
-      filter_upwards [eventually_ge_atTop K] with k hk x hx
-      rw [mem_ball_zero_iff] at hx
-      refine ((hbounds k x).2 (hx.le.trans (hK.le.trans (pow_le_pow_right₀ one_le_two hk)))).trans
-        ?_
-      gcongr
-    have hon := hunif.differentiableOn (.of_forall fun N ↦
-      (Differentiable.fun_sum fun k _ ↦ hEd k).differentiableOn) isOpen_ball
-    exact hon.differentiableAt (isOpen_ball.mem_nhds (by simp [hR]))
   refine ⟨fun z ↦ Hk 0 z + S z, (hHk 0).add hSd, fun z ↦ ?_⟩
   -- the scale of `z`
-  have hex : ∃ j : ℕ, ‖z‖ ≤ 2 ^ j :=
-    (pow_unbounded_of_one_lt ‖z‖ (one_lt_two (α := ℝ))).imp fun _ h ↦ h.le
-  obtain ⟨j, hzj, hj⟩ : ∃ j : ℕ, ‖z‖ ≤ 2 ^ j ∧ (2 : ℝ) ^ j ≤ 2 * (1 + ‖z‖) := by
-    refine ⟨Nat.find hex, Nat.find_spec hex, ?_⟩
-    rcases h : Nat.find hex with _ | i
-    · rw [pow_zero]
-      linarith [norm_nonneg z]
-    · have := Nat.find_min hex (show i < Nat.find hex by omega)
-      rw [pow_succ]
-      linarith [not_le.1 this]
+  obtain ⟨j, hzj, hj⟩ := exists_dyadic_scale (norm_nonneg z)
   have htel : Hk 0 z + ∑ k ∈ Finset.range j, D k z = Hk j z := by
     simp only [hDdef]
     rw [Finset.sum_range_sub (fun k ↦ Hk k z)]

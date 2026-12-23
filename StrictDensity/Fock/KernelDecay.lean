@@ -90,17 +90,9 @@ theorem norm_fockKernel_sub_sq_le {m M : ℝ} {φ ψ : Cn n → ℝ} (hφ : IsWe
   have hbi : Integrable fun x ↦ ‖b x‖ ^ 2 * Real.exp (-2 * φ x) := integrable_sq_fockKernel hφ w
   have had : Differentiable ℂ a := differentiable_fockKernel hψ w
   have hbd : Differentiable ℂ b := differentiable_fockKernel hφ w
-  have hec : Continuous fun x ↦ Real.exp (-2 * φ x) :=
-    Real.continuous_exp.comp (continuous_const.mul hφ.continuous)
   set c : Cn n → ℂ := fun x ↦ a x * conj (b x) * (Real.exp (-2 * φ x) : ℂ) with hc
-  have hci : Integrable c := by
-    refine (hai.add hbi).mono' (((had.continuous.mul (continuous_conj.comp hbd.continuous)).mul
-      (continuous_ofReal.comp hec)).aestronglyMeasurable) (.of_forall fun x ↦ ?_)
-    rw [hc, norm_mul, norm_mul, Complex.norm_conj, Complex.norm_of_nonneg (Real.exp_nonneg _)]
-    simp only [Pi.add_apply]
-    rw [← add_mul]
-    refine mul_le_mul_of_nonneg_right ?_ (Real.exp_nonneg _)
-    nlinarith [sq_nonneg (‖a x‖ - ‖b x‖), norm_nonneg (a x), norm_nonneg (b x)]
+  have hci : Integrable c :=
+    integrable_mul_conj_mul_exp hφ.continuous had.continuous hbd.continuous hai hbi
   have hcint : ∫ x, c x = (N' : ℂ) := by
     have h1 := (isReproducingKernel_fockKernel hφ).reproduces a hK' w
     have h2 : fockKernel ψ w w = (N' : ℂ) := by
@@ -261,29 +253,6 @@ theorem exists_bound_of_memFock {m M : ℝ} {φ : Cn n → ℝ} (hφ : IsWeight 
   exact (ENNReal.ofReal_le_iff_le_toReal (ENNReal.mul_lt_top ENNReal.coe_lt_top hf.2).ne).1
     (hC m φ hφ f hf.1 z)
 
-/-- `e^{-c‖z - w‖}` is integrable. -/
-theorem integrable_exp_neg_mul_norm_sub {c : ℝ} (hc : 0 < c) (w : Cn n) :
-    Integrable fun z : Cn n ↦ Real.exp (-c * ‖z - w‖) := by
-  set N := Module.finrank ℝ (Cn n) + 1
-  have h0 : Integrable fun x : Cn n ↦ Real.exp (-c * ‖x‖) := by
-    have h1 := integrable_one_add_norm (E := Cn n) (μ := volume) (r := (N : ℝ))
-      (by exact_mod_cast Nat.lt_succ_self _)
-    refine (h1.const_mul (N.factorial * Real.exp c / c ^ N)).mono'
-      (Real.continuous_exp.comp (continuous_const.mul continuous_norm)).aestronglyMeasurable
-      (.of_forall fun x ↦ ?_)
-    rw [Real.norm_of_nonneg (Real.exp_nonneg _), Real.rpow_neg (by positivity),
-      Real.rpow_natCast, ← div_eq_mul_inv, le_div_iff₀ (by positivity), le_div_iff₀ (by positivity)]
-    have h2 := Real.pow_div_factorial_le_exp (c * (1 + ‖x‖)) (by positivity) N
-    rw [div_le_iff₀ (by positivity), mul_pow] at h2
-    have h3 : Real.exp (-c * ‖x‖) * Real.exp (c * (1 + ‖x‖)) = Real.exp c := by
-      rw [← Real.exp_add]; ring_nf
-    calc Real.exp (-c * ‖x‖) * (1 + ‖x‖) ^ N * c ^ N
-        = Real.exp (-c * ‖x‖) * (c ^ N * (1 + ‖x‖) ^ N) := by ring
-      _ ≤ Real.exp (-c * ‖x‖) * (Real.exp (c * (1 + ‖x‖)) * N.factorial) :=
-          mul_le_mul_of_nonneg_left h2 (Real.exp_nonneg _)
-      _ = N.factorial * Real.exp c := by rw [← mul_assoc, h3, mul_comm]
-  exact h0.comp_sub_right w
-
 /-- The kernel reproduces the functions of `A^p_φ` for all `p`. -/
 theorem MemFock.reproduces {m M : ℝ} {φ : Cn n → ℝ} (hφ : IsWeight m M φ) {p : ℝ≥0∞}
     (hp : 1 ≤ p) {f : Cn n → ℂ} (hf : MemFock φ p f) (w : Cn n) :
@@ -297,8 +266,11 @@ theorem MemFock.reproduces {m M : ℝ} {φ : Cn n → ℝ} (hφ : IsWeight m M �
     (differentiable_fockKernel hφ w).continuous)).mul
     (continuous_ofReal.comp (Real.continuous_exp.comp (continuous_const.mul hφ.continuous)))
   have hGi : Integrable G := by
-    refine ((integrable_exp_neg_mul_norm_sub hc₂ w).const_mul (S * C₂ * Real.exp (φ w))).mono'
-      hGc.aestronglyMeasurable (.of_forall fun z ↦ ?_)
+    have he : Integrable fun z : Cn n ↦ Real.exp (-c₂ * ‖z - w‖) := by
+      simpa only [neg_mul] using
+        (TauCeti.integrable_exp_neg_mul_norm (volume : Measure (Cn n)) hc₂).comp_sub_right w
+    refine (he.const_mul (S * C₂ * Real.exp (φ w))).mono' hGc.aestronglyMeasurable
+      (.of_forall fun z ↦ ?_)
     have h1 : ‖G z‖ = (‖f z‖ * Real.exp (-φ z))
         * (‖fockKernel φ z w‖ * Real.exp (-φ z - φ w)) * Real.exp (φ w) := by
       have h2 : Real.exp (-2 * φ z)

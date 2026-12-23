@@ -20,8 +20,7 @@ density conditions (Theorem 2.1) and Corollary 2.3.
 The passage from `f ∈ A^p_φ` to `f e^{-φ}` is in `Frame/Basic`, the localized frame of
 Proposition 7.7 in `Frame/Localizable`, and the tools for Theorem 2.1 in `Frame/Trace`. In
 Theorem 2.1 the abstract pseudo-inverse is applied in the Hilbert space `V²_φ`, on which the lower
-frame bound holds. The proofs of `one_le_lowerDensity` and `upperDensity_le_one` do not use the
-hypothesis `NeZero n`.
+frame bound holds.
 -/
 
 open MeasureTheory Metric Set Complex Filter Topology
@@ -444,7 +443,7 @@ private lemma tsum_preimage_ball_eq_sum {Λ : Set (Cn n)} {a : Cn n} {r : ℝ} {
   exact (Equiv.subtypeEquivRight fun x ↦ (hs x).symm).tsum_eq fun i : s ↦ f i
 
 /-- **Theorem 2.1 (a).** -/
-theorem one_le_lowerDensity [NeZero n] (hφ : IsWeight m M φ) (h : IsSamplingSeq φ 2 Λ) :
+theorem one_le_lowerDensity (hφ : IsWeight m M φ) (h : IsSamplingSeq φ 2 Λ) :
     1 ≤ lowerDensity φ Λ := by
   have hrel : IsRelativelySeparated Λ :=
     isRelativelySeparated_of_isSamplingSeq hφ one_le_two ENNReal.ofNat_ne_top h
@@ -652,7 +651,7 @@ private lemma norm_tsum_normKernel_gram_le (hφ : IsWeight m M φ) {c C : ℝ} (
   simpa only [hk, inner_kHat_kHat, h2] using h1
 
 /-- **Theorem 2.1 (b).** -/
-theorem upperDensity_le_one [NeZero n] (hφ : IsWeight m M φ) (h : IsInterpolatingSeq φ 2 Λ) :
+theorem upperDensity_le_one (hφ : IsWeight m M φ) (h : IsInterpolatingSeq φ 2 Λ) :
     upperDensity φ Λ ≤ 1 := by
   classical
   have hsep := isSeparated_of_isInterpolatingSeq hφ one_le_two h

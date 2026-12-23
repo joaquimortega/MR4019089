@@ -270,7 +270,7 @@ private lemma div_le_mul_div {a u v k : ℝ≥0∞} (hk : k ≠ 0) (hk' : k ≠ 
   ring
 
 /-- **Theorem 1.1**, second part. -/
-theorem iInf_upperDensity_eq_one [NeZero n] (hφ : IsWeight m M φ) :
+theorem iInf_upperDensity_eq_one (hφ : IsWeight m M φ) :
     ⨅ (Λ : Set (Cn n)) (_ : IsSamplingSeq φ 2 Λ), upperDensity φ Λ = 1 := by
   refine le_antisymm ?_ (le_iInf₂ fun Λ hΛ ↦
     (one_le_lowerDensity hφ hΛ).trans (lowerDensity_le_upperDensity φ Λ))
@@ -322,7 +322,7 @@ theorem iInf_upperDensity_eq_one [NeZero n] (hφ : IsWeight m M φ) :
     _ ≤ ENNReal.ofReal (1 + η) := mul_le_of_le_one_right' hup
 
 /-- **Theorem 1.1**, second part. -/
-theorem iSup_lowerDensity_eq_one [NeZero n] (hφ : IsWeight m M φ) :
+theorem iSup_lowerDensity_eq_one (hφ : IsWeight m M φ) :
     ⨆ (Λ : Set (Cn n)) (_ : IsInterpolatingSeq φ 2 Λ), lowerDensity φ Λ = 1 := by
   refine le_antisymm (iSup₂_le fun Λ hΛ ↦
     (lowerDensity_le_upperDensity φ Λ).trans (upperDensity_le_one hφ hΛ)) ?_

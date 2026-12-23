@@ -114,24 +114,6 @@ theorem amalgamNorm_sup1_lt_top {Θ : E → ℝ≥0∞} (hΘ : amalgamNorm Θ < 
   obtain ⟨C, hC⟩ := exists_amalgamNorm_sup1_le E
   exact (hC Θ).trans_lt (ENNReal.mul_lt_top ENNReal.coe_lt_top hΘ)
 
-/-- The indicator of the unit ball is an envelope. -/
-theorem amalgamNorm_indicator_ball_lt_top :
-    amalgamNorm ((ball (0 : E) 1).indicator 1) < ∞ := by
-  have h : ∀ x : E, sup1 ((ball (0 : E) 1).indicator 1) x ≤ (ball (0 : E) 2).indicator 1 x := by
-    refine fun x ↦ iSup₂_le fun y hy ↦ ?_
-    by_cases h : y ∈ ball (0 : E) 1
-    · have hx : x ∈ ball (0 : E) 2 := by
-        rw [mem_ball] at h hy ⊢
-        rw [dist_comm] at hy
-        calc dist x 0 ≤ dist x y + dist y 0 := dist_triangle _ _ _
-          _ < 1 + 1 := add_lt_add hy h
-          _ = 2 := by norm_num
-      simp [h, hx]
-    · simp [h]
-  refine (lintegral_mono h).trans_lt ?_
-  rw [lintegral_indicator_one measurableSet_ball]
-  exact measure_ball_lt_top
-
 /-! ## Schur bounds for envelopes -/
 
 /-- Row and column bounds for the kernel `sup1 Φ (x - y j)`. -/

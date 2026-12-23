@@ -180,8 +180,7 @@ private theorem mul_eq_zero_of_isUniquenessSet {ψ : Cn n → ℝ} (hψ : IsWeig
   exact (mul_eq_zero.1 hF0).resolve_right hK
 
 /-- A sampling set remains sampling after removing a sufficiently sparse set of points. -/
-theorem exists_isSamplingSeq_diff [NeZero n] (hφ : IsWeight m M φ)
-    (hΛ : IsRelativelySeparated Λ) (h : IsSamplingSeq φ ∞ Λ) :
+theorem exists_isSamplingSeq_diff [NeZero n] (hφ : IsWeight m M φ) (h : IsSamplingSeq φ ∞ Λ) :
     ∃ R : ℝ, 0 < R ∧ ∀ Λ' ⊆ Λ, (∀ a ∈ Λ', ∀ b ∈ Λ', a ≠ b → R ≤ dist a b) →
       IsSamplingSeq φ ∞ (Λ \ Λ') := by
   by_contra hcon
@@ -244,7 +243,7 @@ theorem exists_isSamplingSeq_diff [NeZero n] (hφ : IsWeight m M φ)
       rw [Complex.re_ofReal_mul, mul_add]
     rwa [e] at h1
   have huniq : IsUniquenessSet (fun z ↦ (1 + ε) * ψ z) Γ :=
-    (isSamplingSeq_iff_forall_isWeakLimit w1 le_top fun _ ↦ hΛ).1 hsε _ _ hweak'
+    (isSamplingSeq_iff_forall_isWeakLimit w1 le_top fun hne ↦ (hne rfl).elim).1 hsε _ _ hweak'
   have hqfΓ : ∀ z ∈ Γ, q z * f z = 0 := by
     intro z hz
     rcases hsub hz with h1 | h1
@@ -387,7 +386,7 @@ theorem exists_isInterpolatingSeq_union [NeZero n] (hφ : IsWeight m M φ)
     (fun p : P ↦ hf0 p) (fun p : P ↦ hfq p) (fun p z ↦ hfU p z) (fun p' ↦ by convert hsmall p')
 
 /-- A relatively dense set of new points increases both densities. -/
-theorem exists_add_le_density [NeZero n] (hφ : IsWeight m M φ) {Λ' : Set (Cn n)}
+theorem exists_add_le_density (hφ : IsWeight m M φ) {Λ' : Set (Cn n)}
     (hd : Disjoint Λ Λ') (hΛ' : IsRelativelyDense Λ') :
     ∃ c : ℝ≥0, 0 < c ∧ lowerDensity φ Λ + c ≤ lowerDensity φ (Λ ∪ Λ') ∧
       upperDensity φ Λ + c ≤ upperDensity φ (Λ ∪ Λ') := by
@@ -496,7 +495,7 @@ theorem one_lt_lowerDensity [NeZero n] (hφ : IsWeight m M φ) {p : ℝ≥0∞} 
     refine liminf_le_liminf (Eventually.of_forall fun r ↦ iInf_mono fun z ↦ ?_)
     exact ENNReal.div_le_div_right
       (ENat.toENNReal_le.2 (encard_le_encard (inter_subset_inter_left _ hsub))) _
-  obtain ⟨R, hR, hdiff⟩ := exists_isSamplingSeq_diff hφ hΛ₀ hs
+  obtain ⟨R, hR, hdiff⟩ := exists_isSamplingSeq_diff hφ hs
   obtain ⟨Λ', hΛ', hsep, hnet⟩ := exists_separated_net Λ₀ hR
   have hdense : IsRelativelyDense Λ' := by
     obtain ⟨R₀, hR₀, h₀⟩ := isRelativelyDense_of_isSamplingSeq hφ le_top hs

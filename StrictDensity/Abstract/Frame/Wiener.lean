@@ -123,7 +123,7 @@ theorem exists_envelope_range {Θ : E → ℝ≥0∞} (hΘ : amalgamNorm Θ < �
     rw [hΘ₂def]
     refine (amalgamNorm_add_le _ _).trans_lt (ENNReal.add_lt_top.2 ⟨?_, hW₀⟩)
     exact (amalgamNorm_add_le _ _).trans_lt
-      (ENNReal.add_lt_top.2 ⟨amalgamNorm_indicator_ball_lt_top, hΘ⟩)
+      (ENNReal.add_lt_top.2 ⟨amalgamNorm_indicator_one_ball_lt_top 1, hΘ⟩)
   obtain ⟨W, hW, hS⟩ := exists_envelope_of_boundedBelow (E := E) hΘ₂ (N + N) (K + 1)
   obtain ⟨C, hC⟩ := exists_tsum_sub_bounds hΘ N
   refine ⟨W, hW, fun Λ Γ hΛ hΓ A P hA hP hPP p hp hbb c hc γ ↦ ?_⟩

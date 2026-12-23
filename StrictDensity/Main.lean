@@ -41,7 +41,7 @@ theorem theorem_1_1 (hφ : IsWeight m M φ) {ε : ℝ} (hε : 0 < ε) (hε1 : ε
   exists_interpolating_and_sampling hφ hε hε1
 
 /-- **Theorem 1.1**, formula (7). -/
-theorem theorem_1_1_density [NeZero n] (hφ : IsWeight m M φ) :
+theorem theorem_1_1_density (hφ : IsWeight m M φ) :
     ⨅ (Λ : Set (Cn n)) (_ : IsSamplingSeq φ 2 Λ), upperDensity φ Λ = 1 ∧
       ⨆ (Λ : Set (Cn n)) (_ : IsInterpolatingSeq φ 2 Λ), lowerDensity φ Λ = 1 :=
   ⟨iInf_upperDensity_eq_one hφ, iSup_lowerDensity_eq_one hφ⟩
@@ -113,7 +113,7 @@ theorem kernel_bounds (n : ℕ) {m : ℝ} (hm : 0 < m) (M : ℝ) :
     fun K hK ↦ hK.eq hφ.continuous (isReproducingKernel_fockKernel hφ), h φ hφ⟩⟩
 
 /-- **Theorem 2.1.** -/
-theorem theorem_2_1 [NeZero n] (hφ : IsWeight m M φ) :
+theorem theorem_2_1 (hφ : IsWeight m M φ) :
     (IsSamplingSeq φ 2 Λ → 1 ≤ lowerDensity φ Λ) ∧
       (IsInterpolatingSeq φ 2 Λ → upperDensity φ Λ ≤ 1) :=
   ⟨one_le_lowerDensity hφ, upperDensity_le_one hφ⟩

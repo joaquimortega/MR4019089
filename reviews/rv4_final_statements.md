@@ -17,14 +17,14 @@ Read at commit `a25d7ed`: `Main.lean`, `StrictDensity/Defs.lean`, `FockHypersurf
 | Printed | Lean | |
 |---|---|---|
 | `φ : ℂⁿ → ℝ` plurisubharmonic with (1), `m, M > 0` | `IsWeight 1 4 φ`, `n = 1`: continuous, both bounds as currents. This implies plurisubharmonic | ok |
-| No other standing assumption in the statement. Its proof reduces to (13) by Proposition 2.6 | None. The Lean weight is `|z|²` for `Re z ≤ 4` and `O(|z|²)` everywhere, so it also satisfies (13): that assumption would not save the theorem | ok |
+| No other standing assumption in the statement. Its proof reduces to (13) by Proposition 2.6 | None. The Lean weight is `‖z‖²` for `Re z ≤ 4` and `O(‖z‖²)` everywhere, so it also satisfies (13): that assumption would not save the theorem | ok |
 | every `p ∈ [1,∞]` | `p = 2`; one exponent is enough to refute | ok (F5) |
 | `Λ` sampling: `A‖f‖^p ≤ ∑ ≤ B‖f‖^p`, `A, B > 0` | one constant `C ≥ 0` for both inequalities between norms. `C` may be increased, so it is the same notion | ok |
 | `Λ` interpolating: every `a ∈ ℓ^p_φ(Λ)` is attained | the same; the data are functions on `ℂⁿ` of which only the values on `Λ` matter | ok |
 | no condition on `Λ` in 1.4 | none. Besides, a sampling set for `p = 2` is relatively separated and an interpolating set is separated, so the sets are not pathological | ok |
 | `τ_j : Λ → ℂⁿ`, `Λ_j = τ_j(Λ)` (3.5(a)) | `τ_j` is defined on `ℂⁿ`; its restriction is a map as in the paper. The function in `IsLipschitzDeformation` and the one in the image `'' Λ` are the same expression | ok |
 | 3.5(b) `τ_j(λ) → λ` | `tendsto` | ok |
-| 3.5(c) `sup_{|λ-λ'|≤R} |…| → 0` | `local_isometry`, the `ε`-form of the same limit | ok |
+| 3.5(c) `sup_{‖λ-λ'‖≤R} ‖…‖ → 0` | `local_isometry`, the `ε`-form of the same limit | ok |
 | 3.5(d) `∃ R', j₀` | `proper`: `∃ R' > 0, ∀ᶠ j`, the same order of quantifiers | ok |
 | "for sufficiently large `j`" | (a) `∀ j, ¬ …`; (b) `∀ᶠ j, ¬ …`. `atTop` on `ℕ` is not trivial, so each one excludes `∀ᶠ j, …` | ok |
 
@@ -82,7 +82,7 @@ Read next to the paper; only what could be serious was checked.
 *Fix.* Table: "Theorem 1.1 needs `ε < 1`; Theorem 1.2 and Corollary 1.3 need `n ≥ 1`". Add to N-08: "For `n = 0` the space is one-dimensional and the point is sampling and interpolating, with density `1`; so Theorem 1.2 and Corollary 1.3 need `n ≥ 1` (`[NeZero n]` in Lean). The other results hold for `n = 0`."
 Also: delete the last sentence of the implementation notes of `Fock/Frame.lean` ("The proofs … do not use the hypothesis `NeZero n`"); regenerate `SDChallenge.lean` (`theorem_1_1_density`, `theorem_2_1`) and repeat the comparator; add "(`n ≥ 1`)" to the docstrings of 1.2 and 1.3.
 
-**F2. (minor) The gauge in Propositions 4.1 and 5.4.** The paper fixes one weight `φ_ζ` for every `ζ` (Section 4.1), and Proposition 4.1 says that a subsequence of *these* converges. `proposition_4_1` and `lemma_5_4` say that there *exist* entire `H_j` for which the subsequence converges; `H_j` may depend on the sequence. The printed form follows with the general lemmas already in `Fock/Compactness` (`exists_subseq_weight`, for any gauge with a locally uniform bound, and `tendsto_fockKernel`), so nothing is lost. Only the docstring of `IsWeakLimit` mentions the freedom of the gauge.
+**F2. (minor) The gauge in Proposition 4.1 and Lemma 5.4.** The paper fixes one weight `φ_ζ` for every `ζ` (Section 4.1), and Proposition 4.1 says that a subsequence of *these* converges. `proposition_4_1` and `lemma_5_4` say that there *exist* entire `H_j` for which the subsequence converges; `H_j` may depend on the sequence. The printed form follows with the general lemmas already in `Fock/Compactness` (`exists_subseq_weight`, for any gauge with a locally uniform bound, and `tendsto_fockKernel`), so nothing is lost. Only the docstring of `IsWeakLimit` mentions the freedom of the gauge.
 *Fix.* One sentence in N-11: "The translated weights `φ_ζ` are not fixed: Proposition 4.1 and Lemma 5.4 give some entire `H_j`, and `W(Λ, φ)` allows every choice. The conclusions about sets do not depend on it."
 
 **F3. (minor) Lemma 2.4 and the lower bound.** The printed lemma is for `0 ≤ θ ≤ M`; in Lean `IsWeight m M φ` includes `m > 0`. The constant does not depend on `m`, so this is harmless, but N-11 names only 3.1, 3.2 and 3.3.
